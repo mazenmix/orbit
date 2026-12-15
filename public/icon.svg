@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="100" fill="#101421"/><g fill="none" stroke="#b9a3e9"><circle cx="256" cy="256" r="170" stroke-width="5"/><ellipse cx="256" cy="256" rx="110" ry="170" transform="rotate(40 256 256)" stroke-width="3"/><circle cx="256" cy="256" r="72" stroke-width="8"/></g><circle cx="375" cy="135" r="20" fill="#81dfd4"/><text x="256" y="273" text-anchor="middle" font-family="sans-serif" font-size="48" fill="#d5c3f8">MX</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MX Astro">
+  <rect width="512" height="512" rx="102" fill="#151127"/>
+  <path d="M 278 73 C 184 66 92 124 70 216 C 42 321 119 423 219 438 C 321 455 422 386 435 286 C 402 333 360 358 306 358 C 230 358 169 298 169 223 C 169 157 211 98 278 73 Z" fill="#c5b6ff"/>
+  <path d="M 306 170 C 315 201 321 207 355 217 C 321 227 315 234 306 266 C 296 234 291 227 257 217 C 291 207 296 201 306 170 Z" fill="#ffcd4a"/>
+</svg>

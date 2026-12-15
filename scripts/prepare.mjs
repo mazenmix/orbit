@@ -6,5 +6,5 @@ console.log('Vendored Swiss Ephemeris 0.1.0, WASM and ephemeris data (no runtime
 
 try { await fs.access('public/fonts/font-0.ttf'); } catch { await import('./fonts.mjs'); }
 
-// Use the approved MX Astro Eye artwork for every browser/PWA icon.
+// Use the approved MX Astro moon artwork for every browser/PWA icon.
 await import('./generate-icons.mjs');

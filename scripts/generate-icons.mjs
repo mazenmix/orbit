@@ -66,5 +66,3 @@ if(image.width!==128||image.height!==128)throw Error('Unexpected source dimensio
 for(const [name,size] of [['favicon-32.png',32],['apple-touch-icon.png',180],['mx-astro-eye-192.png',192],['mx-astro-eye-512.png',512]]){
  const result=rgbPng(resizeBilinear(image,size),size);await fs.writeFile(`${root}/${name}`,result);console.log(name,result.length);
 }
-const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><image width="512" height="512" href="data:image/png;base64,${source.toString('base64')}"/></svg>`;
-await fs.writeFile(`${root}/icon.svg`,svg);
