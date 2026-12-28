@@ -22,6 +22,8 @@ import './now.css';
 import './moonMansions.css';
 import './navAlignment.css';
 import './intelligence.css';
+import './dropdown.css';
+import {installDropdowns,closeDropdown,dropdownIsOpen} from './dropdown.ts';
 import {backgroundMotion} from './backgroundMotion.ts';
 import {limitSkyEvents,travelZones} from './intelligence.ts';
 import {lunarMansionWindow,type LunarMansionWindow} from './moonMansions.ts';
@@ -88,6 +90,7 @@ import {wheel} from './chart.ts';
 import {chartStories,profileAddress,transitOverview,actionForGender,partnerArabic} from './chartNarrative.ts';
 import {timezoneCityLabel,placeCityLabel} from './placeDisplay.ts';
 const root=document.querySelector<HTMLDivElement>('#app')!;
+installDropdowns();
 await unlockVaultWithUI(root);
 window.addEventListener('beforeunload',ev=>{if(vaultPending()){ev.preventDefault();ev.returnValue='Encrypted vault save is still in progress.'}});
 let profiles:Profile[];
@@ -253,6 +256,7 @@ function demoNotice(){
  return `<section class="demo-notice" role="note"><div><strong>${t('هذه خارطة تجربة، مو خارطتك الشخصية.','This is a demo chart, not your personal reading.')}</strong><p>${t('القراءة هسّه محسوبة لبيانات Greenwich التجريبية. أدخل بيانات ميلادك الحقيقية حتى تطلع حساباتك إنت؛ بياناتك تبقى بهذا المتصفح.','The current reading uses the Greenwich sample profile. Enter your birth details for your own calculation; your details stay in this browser.')}</p></div><button class="secondary" data-go="settings">${t('ضبط بيانات ميلادي','Set up my chart')} ↗</button></section>`;
 }
 function render(){
+ closeDropdown();
  if(!Object.hasOwn(labels,screen))screen='today';
  liveLastRender=Date.now();
  // These top-level routes use compact headings: preserve time, location and profile tools.
@@ -1853,7 +1857,7 @@ function bindProfileForm(scope:ParentNode){
  }catch(err){form!.querySelector('.form-error')!.textContent=String(err)}};
 }
 function showDialog(html:string){const d=root.querySelector<HTMLDialogElement>('#detail')!;d.querySelector('#dialog-content')!.innerHTML=`<button id="close-dialog" class="icon-button close" aria-label="${t('إغلاق','Close')}">×</button>${html}`;d.querySelector<HTMLButtonElement>('#close-dialog')!.onclick=closeDialog;d.showModal()}
-function closeDialog(){root.querySelector<HTMLDialogElement>('#detail')?.close()}
+function closeDialog(){closeDropdown();root.querySelector<HTMLDialogElement>('#detail')?.close()}
 function editProfile(p:Profile,isNew=false){showDialog(`<h2>${isNew?t('إضافة شخص','Add person'):t('تعديل الملف','Edit profile')}</h2>${profileForm(p,isNew)}${!isNew?`<button id="remove-person" class="text-button danger">${t('حذف الملف','Delete profile')}</button>`:''}`);bindProfileForm(root.querySelector('dialog')!);const remove=root.querySelector<HTMLButtonElement>('#remove-person');if(remove)remove.onclick=()=>{if(p.kind==='self'&&profiles.filter(p=>p.kind==='self').length===1)return toast(t('لازم يبقى ملف شخصي واحد.','Keep one My profile.'));showDialog(`<h2>${t('حذف الملف؟','Delete profile?')}</h2><p>${esc(p.name)}</p><button id="confirm-remove" class="primary">${t('حذف من هالمتصفح','Delete from this browser')}</button>`);root.querySelector<HTMLButtonElement>('#confirm-remove')!.onclick=()=>{profiles=profiles.filter(i=>i.id!==p.id);saveProfiles(profiles);if(active.id===p.id)active=profiles.find(p=>p.kind==='self')!;compareId='';cache.clear();closeDialog();recalculate();render();toast(t('انحذف الملف','Profile deleted'))}}}
 function showSignal(i:number){const s=data!.signals[i],text=copy(s),review=reviewSignal(s);showDialog(`<span class="eyebrow">${cat(s.category)} · ${tone(s)}</span><h2>${text.title}</h2><div class="detail-score">${data!.scores[s.category]}<small>/100 · Tier ${s.tier}</small></div><div class="direct-advice"><p><b>${t('الزين','Good')}</b>${text.good}</p><p><b>${t('انتبه','Watch out')}</b>${text.careful}</p><p><b>${t('سوي هالشي','Do this')}</b>${text.action}</p></div>${review.contradictory?`<p class="intel-audit">${t('تنبيه: توجد إشارات داعمة ومتحدية معاً، فلا تعتبر اتجاه النصيحة مؤكداً.','Both supportive and challenging contacts coexist; this is not a confident one-sided reading.')}</p>`:''}<details class="evidence-technical"><summary>${t('تفاصيل الحساب','Calculation details')}</summary><h3>${t('الدليل المحسوب','Calculated evidence')}</h3>${s.factors.map(e=>`<div class="evidence-line"><p>${technical(e)}</p><small>${t('الوزن','Weight')}: ${e.weight.toFixed(4)} · ${t('أقصى أورب','Maximum orb')}: ${e.maximumOrb}°</small>${e.exact?`<small>${t('تقدير الذروة الخطي','Linear peak estimate')}: ${dateText(new Date(e.exact),{dateStyle:'medium',timeStyle:'short'})}</small>`:''}</div>`).join('')}<div class="precision-tool"><button class="secondary" id="refine-signal">${t('دقق أقوى اتصال بحساب الحركة الفعلية','Refine strongest contact from sampled ephemeris')} ↗</button><p class="subtle">${t('البحث يدقق اتصالاً واحداً ضمن ±21 يوم من الوقت المختار، وقد لا يجد ذروة ضمن النافذة. يختلف عن التقدير الخطي.','Searches one contact over a ±21-day window. An exact hit may not occur in that window. This differs from linear estimation.')}</p><div id="precision-result" role="status"></div></div></details>`);const button=root.querySelector<HTMLButtonElement>('#refine-signal');if(button)button.onclick=()=>{const area=root.querySelector('#precision-result');const first=s.factors[0];if(!area||!first)return;button.disabled=true;area.textContent=t('دا أحسب ذروة الاتصال…','Refining exact contact…');try{const result=refineNatalTransit(first,selected,at=>chart(at,active,true,false).points,21);area.innerHTML=result.nearest?`<p><b>${t('الذروة الفلكية الأقرب ضمن نافذة البحث','Nearest exact astronomical contact in search window')}: ${dateText(result.nearest.time)}</b></p><small>${result.events.length} ${t('لحظات دقيقة تم إيجادها (بحد تقريبي دقيقة واحدة)','exact crossings (about one-minute search tolerance)')}</small>`:`<p>${t('ماكو ذروة دقيقة خلال ±21 يوم. ما تم تخمين موعد.','No exact crossing within ±21 days; no time was invented.')}</p>`}catch(e){area.textContent=t('تعذر حساب الذروة: ','Could not refine contact: ')+String(e)}finally{button.disabled=false}}}
 function toast(message:string){clearTimeout(toastTimer);const el=root.querySelector('#toast');if(el){el.textContent=message;el.classList.add('visible');toastTimer=setTimeout(()=>el.classList.remove('visible'),6500)}}
@@ -2073,6 +2077,7 @@ function tickLiveClocks(now:number){
  }
 }
 function refreshLiveBody(now:number){
+ if(dropdownIsOpen())return false;
  const focused=document.activeElement as HTMLElement|null;
  const editing=focused&&root.contains(focused)&&(focused.matches('input,textarea,select,[contenteditable="true"]')||focused.isContentEditable);
  // Keep unfinished inputs intact. Viewing the sky enlarged must not
@@ -2117,6 +2122,7 @@ function refreshLiveView(force=false){
  const boundary=screen==='lunar'?updateLiveVocClock(now):(todayBoundary||todayGaugeBoundary);
  if(screen==='lunar'&&!boundary)updateLiveMoonSign(now);
  const cadence=LIVE_CONTENT_INTERVAL_MS[screen]??30000;
+ if(dropdownIsOpen())return;
  // Settings fields are user-owned state, not an ephemeral sky calculation.
  if(screen==='settings')return;
  if(!(force||boundary||now-liveLastRender>=cadence))return;
