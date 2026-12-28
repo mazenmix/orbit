@@ -13,16 +13,16 @@ html[dir=rtl] #app select:not([multiple]):not([size]),html[dir=rtl] #app select[
 html[dir=rtl] #app select[dir=ltr],html[dir=rtl] #app .timezone-field select{background-position:right 11px center!important;padding-left:13px!important;padding-right:36px!important}
 #app select:not([multiple]):not([size]):hover,#app select[size="1"]:hover{border-color:#8e76b7!important;background-color:#22243a!important}
 #app select.mx-dd-open,#app select:not([multiple]):not([size]):focus-visible,#app select[size="1"]:focus-visible{border-color:#b69af4!important;box-shadow:0 0 0 3px #a38ada24!important;outline:0!important}
-#app select.mx-dd-open{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d5c0ff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E")!important}
+#app select:not([multiple]):not([size]).mx-dd-open,#app select[size="1"].mx-dd-open{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d5c0ff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E")!important}
 #app select:disabled{opacity:.55;cursor:not-allowed}
 #app select option{background:#191c2d;color:#eee9fb}
 .mx-dd-menu{position:fixed!important;inset:auto;margin:0!important;z-index:9999;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:6px!important;border-radius:14px;border:1px solid #574a76;background:#171a2c!important;color:#eee9fb;box-shadow:0 18px 48px #0009,0 0 0 1px #b7a0e60c;overflow:hidden;min-width:0;max-width:calc(100vw - 24px);font:inherit;color-scheme:dark;animation:mx-dd-in .13s ease-out}
 .mx-dd-menu[popover]:not(:popover-open){display:none}
 @keyframes mx-dd-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
 .mx-dd-menu[data-upward=true]{animation:none}
-.mx-dd-search{display:flex!important;align-items:center;gap:8px;flex:none;border:1px solid #4b4166;border-radius:10px;background:#101322!important;padding:0 10px!important;margin:0!important;color:#b4a6d6}
-.mx-dd-search>span{font-size:21px;line-height:1}
-.mx-dd-search input{appearance:none;min-width:0;width:100%;height:42px;padding:8px 0!important;min-height:0!important;outline:none!important;border:0!important;box-shadow:none!important;background:none!important;color:#f3ebff;font:inherit;font-size:14px!important}
+.mx-dd-menu .mx-dd-search{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;flex:none;border:1px solid #4b4166;border-radius:10px;background:#101322!important;padding:0 10px!important;margin:0!important;color:#b4a6d6}
+.mx-dd-search>span{flex:none;font-size:21px;line-height:1}
+.mx-dd-search input{appearance:none;flex:1;min-width:0;width:100%;height:42px;padding:8px 0!important;min-height:0!important;outline:none!important;border:0!important;box-shadow:none!important;background:none!important;color:#f3ebff;font:inherit;font-size:14px!important}
 .mx-dd-search:focus-within{border-color:#af94ef}
 .mx-dd-list{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#53496e transparent;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:2px}
 .mx-dd-option{display:flex!important;align-items:center;justify-content:space-between;gap:12px;width:100%;flex:none;min-height:40px;border:0!important;border-radius:9px!important;box-shadow:none!important;text-align:start;padding:9px 12px!important;background:transparent!important;color:#e4def4!important;font:inherit!important;font-size:14px!important;line-height:1.45;cursor:pointer}
