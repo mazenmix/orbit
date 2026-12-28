@@ -19,8 +19,11 @@ export function validateProfile(p:Profile){
 // Loaded as a same-origin vendored ES module, keeping WASM/data URL resolution intact.
 type Swiss=EclipseAPI & {initSwissEph:()=>Promise<void>;calc_ut:(jd:number,id:number,flags:number)=>Float64Array;houses:(jd:number,lat:number,lon:number,sys:string)=>{cusps:number[];ascmc:number[];error?:string};julday:(y:number,m:number,d:number,h:number)=>number;version:()=>string};
 let swiss:Swiss;
-export async function initEngine(){const mod=await (window as unknown as {mxSwissReady:Promise<{default:new()=>Swiss}>}).mxSwissReady;swiss=new mod.default();await swiss.initSwissEph();return swiss.version()}
-export function setEngineForTests(value:Swiss){swiss=value}
+// Exact-instant, geocentric positions are independent of the location. Keep only
+// successful immutable snapshots; houses are still computed for each location.
+const positionCache=new Map<string,Point[]>();
+export async function initEngine(loader=(window as unknown as {mxSwissReady:Promise<{default:new()=>Swiss}>}).mxSwissReady){const mod=await loader;swiss=new mod.default();positionCache.clear();await swiss.initSwissEph();return swiss.version()}
+export function setEngineForTests(value:Swiss){swiss=value;positionCache.clear()}
 export function asteroidSwissRuntime(){if(!swiss)throw Error('Swiss ephemeris is not initialized');return swiss as unknown as AsteroidSwiss}
 export function confirmedEclipses(at:Date,count=2,coords?:{lat:number;lon:number},local=false){if(at.getUTCFullYear()<1800||at.getUTCFullYear()>2399)throw Error('Eclipse date outside supported range');return calculateEclipses(swiss,at,count,coords,local)}
 export function julianDay(date:Date){if(!Number.isFinite(+date))throw Error('Invalid date');return +date/86400000+2440587.5}
@@ -30,8 +33,10 @@ export type Chart={date:Date;points:Point[];cusps:number[];asc:number|null;mc:nu
 export function chart(at:Date,p:Profile,minor=false,withHouses=p.known):Chart{
  checkDate(at);
  if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||Math.abs(p.lat)>90||Math.abs(p.lon)>180)throw Error('Invalid chart coordinates');
- const jd=julianDay(at),missing:string[]=[],points:Point[]=[];
- for(const [id,name,,symbol] of bodies.slice(0,minor?16:10)){
+ const jd=julianDay(at),missing:string[]=[],key=String(+at)+':'+Number(minor);
+ const cached=positionCache.get(key),points:Point[]=cached?cached.map(p=>({...p})):[];
+ if(cached){positionCache.delete(key);positionCache.set(key,cached)}
+ else for(const [id,name,,symbol] of bodies.slice(0,minor?16:10)){
   try{
    const value=swiss.calc_ut(jd,id,2|256);
    if(!value||value.length<4||![value[0],value[3]].every(Number.isFinite))throw Error('Invalid position or velocity');
@@ -41,6 +46,7 @@ export function chart(at:Date,p:Profile,minor=false,withHouses=p.known):Chart{
    missing.push(name);
   }
  }
+ if(!cached&&!missing.length){positionCache.set(key,points.map(p=>({...p})));if(positionCache.size>384)positionCache.delete(positionCache.keys().next().value!)}
  let cusps:number[]=[],asc:number|null=null,mc:number|null=null;
  // Placidus is undefined at polar latitudes: never silently substitute a house system.
  if(withHouses&&p.known&&Math.abs(p.lat)<66){

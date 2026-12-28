@@ -1,0 +1,35 @@
+.mx-compact-toggle{display:grid;place-items:center;min-width:36px;min-height:36px;border:1px solid #514567;border-radius:10px;color:#d7c7ff;background:#201d30;font-size:18px}
+.mx-compact-toggle[aria-pressed=true]{background:#40325b;border-color:#9a80d8}
+.mx-intelligence{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.mx-radar-hero,.mx-personal-transits{min-width:0;padding:18px}
+.mx-radar-hero .mx-go-time-nav{margin:10px 0 16px}
+.mx-radar-controls{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.mx-radar-controls button[aria-pressed=true]{border-color:#b3a0f2;background:#30264b;color:#f1e9ff}
+.mx-radar-list{display:grid;gap:7px;margin:12px 0}
+.mx-radar-row{display:grid;grid-template-columns:9px minmax(0,1fr) auto auto;align-items:center;gap:10px;background:#171a2a;border:1px solid #34324c;border-radius:10px;padding:10px}
+.mx-radar-row strong,.mx-radar-row time,.mx-radar-row small{display:block;line-height:1.65}
+.mx-radar-row strong{font-size:.85rem}
+.mx-radar-row time{font-size:.73rem;color:#9fcebf}
+.mx-radar-row button{padding:6px 10px!important;min-height:34px}
+.mx-radar-dot{width:7px;height:7px;background:#b0a1ef;border-radius:50%}
+.mx-travel-cities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mx-travel-city{display:grid;gap:4px;padding:12px;border:1px solid #3a3552;background:#191c2b;border-radius:12px}
+.mx-travel-city time{font-size:1rem;color:#99e1cf;font-variant-numeric:tabular-nums}
+.mx-travel-location select{max-width:150px}
+@media(min-width:761px){
+ html[data-mx-compact=yes] .shell>.sidebar{width:72px!important;padding:16px 10px!important}
+ html[data-mx-compact=yes] .shell>.workspace{margin-inline-start:72px!important;width:calc(100% - 72px)!important}
+ html[data-mx-compact=yes] .sidebar .brand{padding:12px 0 22px!important;justify-content:center}
+ html[data-mx-compact=yes] .sidebar .brand-wordmark{font-size:0!important}
+ html[data-mx-compact=yes] .sidebar .brand-wordmark i{font-size:20px!important}
+ html[data-mx-compact=yes] .sidebar .nav-item{justify-content:center;padding:12px 8px!important;min-height:42px}
+ html[data-mx-compact=yes] .sidebar .nav-item b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+html[data-mx-compact=yes] #live-view-body .mx-full-sky-today .mx-sky-planet{min-height:0!important;padding:9px 7px!important;gap:4px}
+html[data-mx-compact=yes] #live-view-body .mx-full-sky-today .mx-sky-feed-item{padding:8px 10px}
+html[data-mx-compact=yes] #live-view-body .mx-full-sky-today .mx-focus-panel{padding:12px!important}
+@media(max-width:1100px){.mx-intelligence{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.mx-travel-cities{grid-template-columns:1fr}.mx-radar-row{gap:6px;padding:8px;grid-template-columns:7px minmax(0,1fr) auto}.mx-radar-row button{grid-column:2/-1;justify-self:end}.mx-compact-toggle{min-width:30px;min-height:30px}}
+
+.mx-radar-row:has(.mx-radar-reminder){grid-template-columns:9px minmax(0,1fr) auto auto auto}
+@media(max-width:660px){.mx-radar-row:has(.mx-radar-reminder){grid-template-columns:7px minmax(0,1fr) auto}.mx-radar-row:has(.mx-radar-reminder)>button{grid-column:2/3;justify-self:start}.mx-radar-row:has(.mx-radar-reminder)>button.mx-radar-reminder{grid-column:3/4;justify-self:end}}

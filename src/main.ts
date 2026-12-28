@@ -21,6 +21,9 @@ import './lifeGauges.css';
 import './now.css';
 import './moonMansions.css';
 import './navAlignment.css';
+import './intelligence.css';
+import {backgroundMotion} from './backgroundMotion.ts';
+import {limitSkyEvents,travelZones} from './intelligence.ts';
 import {lunarMansionWindow,type LunarMansionWindow} from './moonMansions.ts';
 import {astroCalendarFullMonths,astroCalendarGridPosition,shouldAdvanceCalendarAnchor,calendarDaySynthesis,calendarMomentEvidence,CALENDAR_SAMPLE_HOURS,type AstroCalendarDay,type AstroCalendarRating,type CalendarDayRating} from './astroCalendar.ts';
 import {optionalComparison,distinctParagraphs} from './reading.ts';
@@ -34,7 +37,7 @@ import {shiftGoTime,type GoTimeStep} from './goTimeNavigation.ts';
 import {todaySkyBrief,todayEventPlain,type TodaySkyBrief} from './todaySkyBrief.ts';
 import {scanWholeSky,wholeSkyBroadcast,occurrenceLanguage,type WholeSkyOccurrence,type WholeSkyBroadcast} from './wholeSkyBroadcast.ts';
 import {sameSkyOccurrence,isLunarOccurrence} from './skyEventIdentity.ts';
-import {scanMotionCycles,remainingMotionPercent,type MotionCycle} from './planetMotion.ts';
+import {remainingMotionPercent,type MotionCycle} from './planetMotion.ts';
 import {personalSkyStory,type PersonalSkyStory} from './personalSkyNarrative.ts';
 import type {FocusReadingInput} from './focusEventReading.ts';
 import {refineNatalTransit} from './precision.ts';
@@ -107,6 +110,10 @@ function routeFromHash(hash:string){return hash.replace(/^#\/?/,'')||'today'}
 let screen=routeFromHash(location.hash),selected=new Date(),data:Report|undefined,ready=false,engineVersion='',error='',toastTimer:ReturnType<typeof setTimeout>,installPrompt:any;
 let aiConnection={checked:false,configured:false,provider:'none',model:'Qwen3'};
 async function refreshAIConnection(){try{const response=await fetch('/api/explain',{cache:'no-store',signal:AbortSignal.timeout(8000)});const result=await response.json();aiConnection={checked:true,configured:result.configured===true,provider:String(result.provider??'none'),model:String(result.model??'Qwen3')};}catch{aiConnection={checked:true,configured:false,provider:'none',model:'Qwen3'}}if(screen==='ai'){updateLiveQwenCard();void refreshLiveQwen(true)}}
+let compactLayout=localStorage.getItem('mx.layout.compact')==='yes';
+let radarHours:24|48=24,radarDirection:'future'|'past'='future',radarKind:'all'|'aspect'|'ingress'|'station'='all';
+let travelZoneKey='birth';
+const observedZone=()=>screen==='travelmode'?(travelZones.find(z=>z.key===travelZoneKey)?.zone??active.zone):active.zone;
 let uiMode:'simple'|'pro'=localStorage.getItem('mx.uiMode')==='pro'?'pro':'simple';
 type FocusEvent={name:string;at:Date;mark:string;personal:boolean;reading:FocusReadingInput};
 let focusScan:{key:string;events:FocusEvent[];running:boolean;done:boolean}|null=null;
@@ -183,14 +190,20 @@ function currentMansionWindow():LunarMansionWindow {
 const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const personHue=(id:string)=>{const ids=profiles.map(p=>p.id).sort();return Math.round((Math.max(0,ids.indexOf(id))*137.508+28)%360)};
 const icon=(name:string)=>({today:'✦',signals:'⌁',people:'♧',now:'◉',chart:'◎',settings:'⚙',time:'◷',lunar:'☾',eclipses:'◑',asteroids:'✧',advanced:'◈',intel:'✦',go:'➤',travelmode:'<svg class="mx-plane-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5L21 16Z"/></svg>',calendar:'▦',more:'☷',ai:'✧',evidence:'⎔'}[name]??'·');
-const labels:Record<string,()=>string>={today:()=>t('اليوم','Today'),signals:()=>t('الإشارات','Signals'),people:()=>t('الناس','People'),now:()=>t('Now','Now'),chart:()=>t('خارطتي','My chart'),settings:()=>t('الإعدادات','Settings'),time:()=>t('آلة الزمن','Time Machine'),lunar:()=>t('القمر','Moon'),eclipses:()=>t('الكسوف والخسوف','Eclipses'),asteroids:()=>t('الكويكبات','Named asteroids'),advanced:()=>t('التوقيت المتقدم','Advanced timing'),calendar:()=>t('التقويم','Calendar'),more:()=>t('المزيد','More'),go:()=>t('Go Mode','Go Mode'),travelmode:()=>t('Travel Mode','Travel Mode'),intel:()=>t('Go Mode','Go Mode'),ai:()=>t('شرح Ai','Ai explanations'),evidence:()=>t('الدليل الفلكي','Astrological evidence')};
+const labels:Record<string,()=>string>={today:()=>t('اليوم','Today'),signals:()=>t('الإشارات','Signals'),people:()=>t('الناس','People'),now:()=>t('Now','Now'),chart:()=>t('خارطتي','My chart'),settings:()=>t('الإعدادات','Settings'),time:()=>t('آلة الزمن','Time Machine'),lunar:()=>t('القمر','Moon'),eclipses:()=>t('الكسوف والخسوف','Eclipses'),asteroids:()=>t('الكويكبات','Named asteroids'),advanced:()=>t('التوقيت المتقدم','Advanced timing'),calendar:()=>t('التقويم','Calendar'),more:()=>t('المزيد','More'),go:()=>t('Go Mode','Go Mode'),travelmode:()=>t('Travel Mode','Travel Mode'),intel:()=>t('Go Mode','Go Mode'),ai:()=>t('شرح Ai','Ai explanations'),evidence:()=>t('الدليل الفلكي','Astrological evidence'),radar:()=>t('رادار السماء','Astro Radar')};
 let clockFormat: '24'|'12'=localStorage.getItem('mx.clockFormat')==='12'?'12':'24';
 let liveTimePinned=false,liveLastRender=0,liveMinute=-1,moonNarrativeLastMinute=-1,liveSkyLastTick=0;
 const LIVE_SKY_INTERVAL_MS=5000;
-const LIVE_CONTENT_INTERVAL_MS:Record<string,number>={today:10000,signals:20000,go:15000,intel:15000,travelmode:15000,lunar:15000,chart:20000,people:30000,now:15000,time:30000,eclipses:60000,asteroids:45000,advanced:60000,evidence:25000,ai:30000,more:60000};
+const LIVE_CONTENT_INTERVAL_MS:Record<string,number>={today:10000,radar:30000,signals:20000,go:15000,intel:15000,travelmode:15000,lunar:15000,chart:20000,people:30000,now:15000,time:30000,eclipses:60000,asteroids:45000,advanced:60000,evidence:25000,ai:30000,more:60000};
 
 const natalAsteroidHtmlCache=new Map<string,string>();
-const dateText=(d:Date,options:Intl.DateTimeFormatOptions={dateStyle:'full',timeStyle:'short'})=>new Intl.DateTimeFormat(lang==='ar'?'ar-IQ':'en-GB',{...options,timeZone:options.timeZone??(screen==='chart'?chartOwnerProfile().zone:active.zone),numberingSystem:'latn',hour12:clockFormat==='12'}).format(d);
+const formatterCache=new Map<string,Intl.DateTimeFormat>();
+const dateText=(d:Date,options:Intl.DateTimeFormatOptions={dateStyle:'full',timeStyle:'short'})=>{
+ const locale=lang==='ar'?'ar-IQ':'en-GB',settings={...options,timeZone:options.timeZone??(screen==='chart'?chartOwnerProfile().zone:observedZone()),numberingSystem:'latn',hour12:clockFormat==='12'};
+ const key=JSON.stringify([locale,settings]);let fmt=formatterCache.get(key);
+ if(!fmt){fmt=new Intl.DateTimeFormat(locale,settings);formatterCache.set(key,fmt);if(formatterCache.size>64)formatterCache.delete(formatterCache.keys().next().value!)}
+ return fmt.format(d)
+};
 function getReport(at=selected){const key=active.id+JSON.stringify(active)+at.toISOString();let r=cache.get(key);if(!r){r=report(active,at);cache.set(key,r);if(cache.size>150)cache.delete(cache.keys().next().value!)}return r}
 function average(r:Report){const supported=[...new Set(r.signals.map(s=>s.category))];return supported.length?Math.round(supported.reduce((sum,c)=>sum+r.scores[c],0)/supported.length):null}
 function getHeatmap(){const key=readingContext()+heatmapSpan;if(!heatmapCache||heatmapCache.key!==key)heatmapCache={key,cells:heatmapSpan===30?calculateHeatmap(selected,30,at=>getReport(at),active.zone):sampledHeatmap(selected,heatmapSpan,at=>getReport(at),active.zone)};return heatmapCache.cells}
@@ -203,13 +216,13 @@ function primarySection(route:string):string{
  if(route==='asteroids')return 'chart';
  if(['time','eclipses','advanced'].includes(route))return 'calendar';
  if(route==='intel')return 'go'; // Keep legacy #intel bookmarks working.
- if(['ai','evidence','settings'].includes(route))return 'more';
+ if(['ai','evidence','settings','radar'].includes(route))return 'more';
  return primaryRoutes.includes(route)?route:'today';
 }
 const sectionRoutes:Record<string,string[]>={
  chart:['chart','asteroids'],
  calendar:['calendar','time','eclipses','advanced'],
- more:['more','ai','evidence','settings']
+ more:['more','radar','ai','evidence','settings']
 };
 function sectionTabs(){
  // Today and Moon are full-sized navigation options, never duplicate page tabs.
@@ -246,7 +259,8 @@ function render(){
  const hidePageHeadingTitle=['travelmode','go','people','now','chart','today','lunar','calendar','more','ai','settings','eclipses'].includes(screen);
  document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.documentElement.lang=lang==='ar'?'ar-IQ':'en';
  document.documentElement.dataset.uiMode=uiMode;
- root.innerHTML=`<div class="shell ${uiMode==='simple'?'mx-simple':'mx-professional'}"><aside class="sidebar"><a class="brand" href="#today"><span class="brand-wordmark"><i>MX</i> Astro</span></a>${nav(primaryRoutes)}</aside><div class="workspace"><header class="topbar"><a class="mobile-brand" href="#today"><b class="brand-wordmark"><i>MX</i> Astro</b></a><div class="top-actions"><button class="language" id="language">${lang==='ar'?'EN':'عربي'}</button><button id="tools" class="icon-button mobile-tools" aria-label="${t('أدوات أكثر','More tools')}">⋯</button><button class="avatar" style="--mx-avatar-hue:${personHue(active.id)}" data-go="settings" aria-label="${t('الملف الشخصي','Profile')}">${esc(active.name.slice(0,1))}</button></div></header><main id="main"><div class="page-heading"><div>${hidePageHeadingTitle?'':`<div class="eyebrow">MX ASTRO · ${labels[primarySection(screen)]?.()??labels.today()}</div>${screen==='chart'||screen==='evidence'?'':`<h1>${labels[screen]?.()??labels.today()}</h1>`}`}<p><span id="live-page-clock">${dateText(selected)}</span> <span class="location">⌖ ${esc(placeCityLabel(screen==='chart'?chartOwnerProfile().city:active.city))}</span></p></div><div class="heading-actions"><label class="sr-only" for="active-profile">${t('الملف النشط','Active profile')}</label><select id="active-profile">${topProfileOptions()}</select><button class="icon-button" id="refresh" aria-label="${t('تحديث','Refresh')}">↻</button></div></div>${demoNotice()}${error?`<div class="alert">${esc(error)}</div>`:''}<div id="live-view-body">${!ready?`<section class="loading panel"><div class="orbital-loader">◎</div><h2>${t('لحظة ونفتح خارطتك…','Opening your observatory…')}</h2><p>${t('دا نحسب مواقع الكواكب للوقت اللي اخترته.','Loading the local engine and ephemeris data.')}</p></section>`:content()}</div></main>${nav(primaryRoutes,true)}</div></div><dialog id="detail"><div id="dialog-content"></div></dialog><div class="toast" role="status" aria-live="polite" id="toast"></div>`;
+ document.documentElement.dataset.mxCompact=compactLayout?'yes':'no';
+ root.innerHTML=`<div class="shell ${uiMode==='simple'?'mx-simple':'mx-professional'}"><aside class="sidebar"><a class="brand" href="#today"><span class="brand-wordmark"><i>MX</i> Astro</span></a>${nav(primaryRoutes)}</aside><div class="workspace"><header class="topbar"><a class="mobile-brand" href="#today"><b class="brand-wordmark"><i>MX</i> Astro</b></a><div class="top-actions"><button id="mx-compact" class="mx-compact-toggle" aria-pressed="${compactLayout}" aria-label="${t('عرض مضغوط','Compact layout')}" title="${t('عرض مضغوط','Compact layout')}">▤</button><button class="language" id="language">${lang==='ar'?'EN':'عربي'}</button><button id="tools" class="icon-button mobile-tools" aria-label="${t('أدوات أكثر','More tools')}">⋯</button><button class="avatar" style="--mx-avatar-hue:${personHue(active.id)}" data-go="settings" aria-label="${t('الملف الشخصي','Profile')}">${esc(active.name.slice(0,1))}</button></div></header><main id="main"><div class="page-heading"><div>${hidePageHeadingTitle?'':`<div class="eyebrow">MX ASTRO · ${labels[primarySection(screen)]?.()??labels.today()}</div>${screen==='chart'||screen==='evidence'?'':`<h1>${labels[screen]?.()??labels.today()}</h1>`}`}<p><span id="live-page-clock">${dateText(selected)}</span> <span class="location">⌖ ${esc(placeCityLabel(screen==='chart'?chartOwnerProfile().city:screen==='travelmode'&&travelZoneKey!=='birth'?timezoneCityLabel(observedZone()):active.city))}</span></p></div><div class="heading-actions"><label class="sr-only" for="active-profile">${t('الملف النشط','Active profile')}</label><select id="active-profile">${topProfileOptions()}</select><button class="icon-button" id="refresh" aria-label="${t('تحديث','Refresh')}">↻</button></div></div>${demoNotice()}${error?`<div class="alert">${esc(error)}</div>`:''}<div id="live-view-body">${!ready?`<section class="loading panel"><div class="orbital-loader">◎</div><h2>${t('لحظة ونفتح خارطتك…','Opening your observatory…')}</h2><p>${t('دا نحسب مواقع الكواكب للوقت اللي اخترته.','Loading the local engine and ephemeris data.')}</p></section>`:content()}</div></main>${nav(primaryRoutes,true)}</div></div><dialog id="detail"><div id="dialog-content"></div></dialog><div class="toast" role="status" aria-live="polite" id="toast"></div>`;
  bind();
  if(screen==='eclipses')tickEclipseCountdowns(Date.now());
  // Today uses the cached whole-sky event scan; no natal-only background scan.
@@ -257,7 +271,7 @@ function render(){
  if(['asteroids','go','travelmode'].includes(screen)&&ready&&!asteroidAutoAttempted&&mountedAsteroidCount()<namedAsteroids.length&&location.hostname.endsWith('.pages.dev')){asteroidAutoAttempted=true;void refreshAsteroidEphemerides();}
  if(screen==='today'&&ready&&!featuredSkyAttempted&&location.hostname.endsWith('.pages.dev')){void activateFeaturedSkyAsteroids();}
 }
-function content(){if(!data)return screen==='settings'?settingsPage():screen==='more'?morePage():'<section class="panel"><p>'+t('الحساب غير متاح لهذي البيانات. راجع الملف قبل عرض نتائج جديدة.','Calculation unavailable for these inputs. Review the profile before showing new results.')+'</p><button class="secondary" data-go="settings">'+t('مراجعة بيانات الميلاد','Review birth details')+'</button></section>';let inner:string;switch(screen){case 'today':inner=uiMode==='simple'?focusedToday():today();break;case 'signals':inner=signalsPage();break;case 'chart':inner=chartPage();break;case 'time':inner=uiMode==='simple'?focusedTime():timePage();break;case 'lunar':inner=lunarPage();break;case 'calendar':inner=uiMode==='simple'?focusedCalendar():astroCalendarPage();break;case 'eclipses':inner=eclipsesPage();break;case 'asteroids':inner=asteroidsPage();break;case 'advanced':inner=advancedPage();break;case 'intel':case 'go':inner=goModePage();break;case 'travelmode':inner=travelModePage();break;case 'people':inner=peoplePage();break;case 'now':inner=nowPage();break;case 'evidence':inner=evidencePage();break;case 'ai':inner=aiPage();break;case 'settings':inner=settingsPage();break;case 'more':inner=morePage();break;default:screen='today';inner=today()}return sectionTabs()+(data.current.missing.length&&screen!=='settings'&&screen!=='now'?'<p class="subtle" role="status">'+t('حسبنا القراءة بالمواضع المتاحة. ما توفّرت بيانات ','Unavailable supplementary bodies omitted: ')+data.current.missing.map(id=>esc(planet(id))).join(' · ')+'</p>':'')+inner}
+function content(){if(!data)return screen==='settings'?settingsPage():screen==='more'?morePage():'<section class="panel"><p>'+t('الحساب غير متاح لهذي البيانات. راجع الملف قبل عرض نتائج جديدة.','Calculation unavailable for these inputs. Review the profile before showing new results.')+'</p><button class="secondary" data-go="settings">'+t('مراجعة بيانات الميلاد','Review birth details')+'</button></section>';let inner:string;switch(screen){case 'radar':inner=radarPage();break;case 'today':inner=uiMode==='simple'?focusedToday():today();break;case 'signals':inner=signalsPage();break;case 'chart':inner=chartPage();break;case 'time':inner=uiMode==='simple'?focusedTime():timePage();break;case 'lunar':inner=lunarPage();break;case 'calendar':inner=uiMode==='simple'?focusedCalendar():astroCalendarPage();break;case 'eclipses':inner=eclipsesPage();break;case 'asteroids':inner=asteroidsPage();break;case 'advanced':inner=advancedPage();break;case 'intel':case 'go':inner=goModePage();break;case 'travelmode':inner=travelModePage();break;case 'people':inner=peoplePage();break;case 'now':inner=nowPage();break;case 'evidence':inner=evidencePage();break;case 'ai':inner=aiPage();break;case 'settings':inner=settingsPage();break;case 'more':inner=morePage();break;default:screen='today';inner=today()}return sectionTabs()+(data.current.missing.length&&screen!=='settings'&&screen!=='now'?'<p class="subtle" role="status">'+t('حسبنا القراءة بالمواضع المتاحة. ما توفّرت بيانات ','Unavailable supplementary bodies omitted: ')+data.current.missing.map(id=>esc(planet(id))).join(' · ')+'</p>':'')+inner}
 function tag(text:string,cls=''){return `<span class="tag ${cls}">${text}</span>`}
 function symbolicIndexNote(){return '<p class="mx-symbolic-index-note subtle">'+t('مؤشرات السماء تجمع مواقع واتصالات أوسع. قرار Go يجمع عدة مؤشرات، ودرجات الاتصالات القريبة إلها حساب أضيق، فممكن تختلف. كلها درجات رمزية، مو احتمالات.','Sky indices use a wider set of positions and aspects. GO combines several indices, while close-contact scores use a narrower calculation, so values can differ. These scores are symbolic, not probabilities.')+'</p>'}
 
@@ -443,7 +457,7 @@ let planetMotionCache:{key:string;cycles:MotionCycle[]}|null=null;
 let planetMotionPending='';
 let planetMotionError:{key:string;time:number}|null=null;
 function currentPlanetMotionCycles():MotionCycle[]|null{
- const now=+selected,key=active.id+':'+Math.floor(now/86400000);
+ const now=+selected,key=String(Math.floor(now/86400000));
  if(planetMotionCache?.key===key){
   // An unresolved station is a real missing result, not an excuse to repeat
   // an expensive multi-year search every ten seconds.
@@ -453,14 +467,15 @@ function currentPlanetMotionCycles():MotionCycle[]|null{
  }
  if(planetMotionPending!==key&&(!planetMotionError||planetMotionError.key!==key||Date.now()-planetMotionError.time>300000)){
   planetMotionPending=key;
-  void scanMotionCycles(selected,at=>chart(at,active,false,false).points,
-   ()=>new Promise<void>(resolve=>setTimeout(resolve,0)))
+  void backgroundMotion(selected,at=>chart(at,defaultProfile,false,false).points)
    .then(cycles=>{
+    if(planetMotionPending!==key)return;
     planetMotionCache={key,cycles};planetMotionError=null;
     if(planetMotionPending===key)planetMotionPending='';
     if(screen==='today'&&ready&&document.visibilityState==='visible')refreshLiveBody(Date.now());
    }).catch(e=>{
     console.warn('Verified planetary stations unavailable',e);
+    if(planetMotionPending!==key)return;
     planetMotionError={key,time:Date.now()};
     if(planetMotionPending===key)planetMotionPending='';
     if(screen==='today'&&ready&&document.visibilityState==='visible')refreshLiveBody(Date.now());
@@ -555,7 +570,7 @@ function focusedToday(){
  '</section>'+
  (brief?planetLiveStatus(brief):'<p role="status">'+esc(skyFailure)+'</p>')+
  newRelationshipGauges()+skyWeatherPanel(false,personalized?.sourceEvent,explainedAspects)+
- '<section class="panel mx-focus-panel mx-sky-events-panel"><h2>'+t('الأحداث الفلكية القادمة · كل الكواكب','Upcoming events · all planets')+'</h2><button type="button" class="secondary mx-events-lunar-link" data-go="lunar">'+t('اتصالات القمر بالتفصيل','Detailed Moon aspects')+'</button>'+
+ '<section class="panel mx-focus-panel mx-sky-events-panel"><h2>'+t('الأحداث الفلكية القادمة · كل الكواكب','Upcoming events · all planets')+'</h2><button type="button" class="secondary mx-events-radar-link" data-go="radar">'+t('رادار السماء','Astro Radar')+'</button><button type="button" class="secondary mx-events-lunar-link" data-go="lunar">'+t('اتصالات القمر بالتفصيل','Detailed Moon aspects')+'</button>'+
  '<div class="mx-sky-feed mx-sky-feed-grid mx-sky-feed-upcoming">'+(brief?wholeSkyEventItems(brief.upcoming,t('لا توجد أحداث دقيقة قريبة.','No nearby exact events.'),true,personalized?.sourceEvent,explainedAspects):'')+'</div></section>'+
  '<section class="panel mx-focus-panel mx-sky-events-panel"><h2>'+t('آخر ما تغير بالسماء','Recent sky changes')+'</h2>'+
  '<div class="mx-sky-feed mx-sky-feed-grid mx-sky-feed-recent">'+(brief?wholeSkyEventItems(brief.latest,t('ماكو حدث دقيق مسجل بالفترة الحالية.','No recent exact event.'),true,personalized?.sourceEvent,explainedAspects):'')+'</div></section>'+
@@ -658,11 +673,28 @@ function focusedTime(){
  return '<section class="panel time-controls mx-time-compact"><div><span class="eyebrow">TIME MACHINE</span><h2>'+t('اختار يوم وساعة','Select a date and time')+'</h2><p>'+t('الحسابات تنعاد لموعدك المختار، بدون تخمين أيام غير محسوبة.','Calculations update to the selected moment; unsampled times are not guessed.')+'</p></div><form id="time-form"><label>'+t('التاريخ والوقت','Date & time')+'<input required name="moment" id="time-input" type="datetime-local" min="1800-01-01T00:00" max="2399-12-31T23:59" value="'+localValue(selected,active.zone)+'"></label><small>'+esc(timezoneCityLabel(active.zone))+'</small><button class="primary">'+t('احسب اللحظة','Calculate moment')+' ↗</button></form><div class="quick-times">'+[-24,-6,6,24,168].map(h=>'<button class="chip" data-shift="'+h+'">'+(h>0?'+':'')+h+' '+t('ساعة','h')+'</button>').join('')+'<button class="chip" data-now>'+t('هسه','Now')+'</button></div></section>'+
  '<section class="panel mx-focus-panel"><h2>'+t('أبرز 3 نتائج لهذا الوقت','Top 3 results for this moment')+'</h2>'+short+'<p class="mx-focus-note">'+t('هذه تفسيرات رمزية لاتصالات محسوبة، وليست توقعات مؤكدة.','These are symbolic readings of calculated aspects, not certain forecasts.')+'</p><div class="mx-focus-actions"><button class="secondary" data-go="evidence">'+t('التفصيل الحسابي','Evidence')+' ↗</button><button class="secondary" data-go="calendar">'+t('التقويم','Calendar')+'</button></div></section>';
 }
+function radarPage(){
+ let events:WholeSkyOccurrence[]=[];let failed=false;try{events=limitSkyEvents(verifiedWholeSkyEvents(),selected,radarHours,radarDirection,radarKind)}catch{failed=true}
+ const navButton=(key:string,value:string,caption:string,activeValue:string)=>'<button type="button" class="secondary" data-radar-'+key+'="'+value+'" aria-pressed="'+(value===activeValue)+'">'+caption+'</button>';
+ const rows=events.map((event,index)=>{
+  const label=occurrenceLanguage(event,lang,+event.at>+selected?'future':'past').title;
+  const distance=Math.max(1,Math.ceil(Math.abs(+event.at-+selected)/60000));
+  const offset=Math.floor(distance/60)+'h '+distance%60+'m';
+  return '<article class="mx-radar-row"><span class="mx-radar-dot" aria-hidden="true"></span><div><strong>'+esc(label)+'</strong><time datetime="'+event.at.toISOString()+'">'+esc(dateText(event.at))+'</time></div><small>'+offset+'</small><button type="button" class="secondary" data-radar-at="'+(+event.at)+'">'+t('اعرض','Explore')+'</button><button type="button" class="secondary mx-radar-reminder" data-radar-reminder="'+index+'" data-radar-time="'+(+event.at)+'" data-radar-title="'+esc(label)+'" aria-label="'+t('صدّر تذكير للتقويم','Export calendar reminder')+'">'+t('تذكير','Reminder')+'</button></article>';
+ }).join('');
+ const personal=[...data!.evidence].filter(x=>Number.isFinite(x.orb)).sort((a,b)=>a.orb-b.orb).slice(0,12);
+ return '<div class="mx-intelligence"><section class="panel mx-radar-hero"><div class="section-title"><h2>'+t('رادار السماء','Astro Radar')+'</h2>'+tag('SWISS EPHEMERIS','cyan')+'</div>'+sharedModeTimeNavigation()+
+ '<div class="mx-radar-controls">'+navButton('direction','future',t('القادم','Upcoming'),radarDirection)+navButton('direction','past',t('السابق / Replay','Past / Replay'),radarDirection)+navButton('hours','24','24h',String(radarHours))+navButton('hours','48','48h',String(radarHours))+'</div>'+
+ '<div class="mx-radar-controls">'+navButton('kind','all',t('الكل','All'),radarKind)+navButton('kind','aspect',t('الاتصالات','Aspects'),radarKind)+navButton('kind','ingress',t('انتقال برج','Ingress'),radarKind)+navButton('kind','station',t('تغير الاتجاه','Stations'),radarKind)+'</div>'+
+ '<p class="subtle">'+t('أوقات محسوبة من المحرك الفلكي، مو توقعات أحداث شخصية.','Times calculated from the ephemeris, not predictions of personal events.')+'</p><div class="mx-radar-list">'+(rows||'<p>'+ (failed?t('الحساب غير متاح لهالوقت.','Calculation unavailable for this moment.'):t('ماكو أحداث مطابقة ضمن الفترة.','No matching verified events in this window.'))+'</p>')+'</div></section>'+
+ '<section class="panel mx-personal-transits"><h2>'+t('أقرب اتصالات خارطتي','Closest personal transits')+'</h2><p class="subtle">'+t('فرق الزاوية محسوب بالدرجات. الاتجاه حسب حركة الجسم، وليس ضماناً لتأثير معين.','Orb is calculated in degrees. Direction follows the body motion, not a guaranteed effect.')+'</p><div class="mx-radar-list">'+(personal.map(x=>'<article class="mx-radar-row"><span class="mx-radar-dot" aria-hidden="true"></span><div><strong>'+esc(planet(x.transit.id))+' · '+esc(aspect(x.angle))+' · '+esc(planet(x.natal.id))+'</strong><small>'+t('الفارق','Orb')+' '+x.orb.toFixed(2)+'°</small></div><small>'+ (x.orb<.001?t('دقيق','Exact'):x.applying?t('مقترب','Applying'):t('مبتعد','Separating'))+'</small></article>').join('')||'<p>'+t('ماكو اتصال متاح ضمن حدود الحساب.','No available contacts within calculation limits.')+'</p>')+'</div><button class="secondary" data-go="evidence">'+t('الدليل الحسابي الكامل','Full calculation evidence')+'</button></section></div>';
+}
 function morePage(){
  const card=(route:string,ar:string,en:string,descAr:string,descEn:string)=>'<button type="button" data-go="'+route+'"><strong>'+icon(route)+' '+t(ar,en)+'</strong><small>'+t(descAr,descEn)+'</small></button>';
  const group=(ar:string,en:string,cards:string)=>'<section class="panel mx-focus-panel"><h2>'+t(ar,en)+'</h2><div class="mx-more-grid">'+cards+'</div></section>';
  return '<section class="panel mx-focus-panel"><div class="mx-mode-choices"><button class="secondary" data-ui-mode="simple" aria-pressed="'+(uiMode==='simple')+'">✦ '+t('بسيط','Simple')+'</button><button class="secondary" data-ui-mode="pro" aria-pressed="'+(uiMode==='pro')+'">◎ '+t('محترفين','Professional')+'</button></div></section>'+
  group('الرصد والتوقيت','Sky & timing',
+  card('radar','رادار السماء','Astro Radar','أحداث دقيقة واتصالات شخصية','Exact events and personal transits')+
   card('time','آلة الزمن','Time Machine','تاريخ ووقت تختاره','Calculate a chosen moment')+
   card('eclipses','الكسوف والخسوف','Eclipses','الأحداث الفلكية المؤكدة','Certified astronomical events'))+
  group('القراءة والشرح','Reading & explanation',
@@ -920,7 +952,7 @@ function sharedModeTimeNavigation(){
  return '<section class="panel mx-go-time-nav" aria-label="'+t('اختيار وقت المؤشرات','Indicator time selection')+'">'+
   '<div class="mx-go-time-heading"><div><span class="mx-go-time-status '+(liveTimePinned?'is-selected':'is-live')+'">'+(liveTimePinned?t('وقت مختار','Selected time'):t('مباشر الآن','Live now'))+'</span>'+
   '<strong>'+dateText(selected,{weekday:'short',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+'</strong>'+
-  '<small>'+esc(timezoneCityLabel(active.zone))+'</small></div>'+
+  '<small>'+esc(timezoneCityLabel(observedZone()))+'</small></div>'+
   '<button type="button" class="secondary mx-go-now" data-now>'+t('هسّه ↻','Now ↻')+'</button></div>'+
   '<div class="mx-go-time-jumps">'+
   '<button type="button" data-go-time-shift="-day">'+t('− يوم','− Day')+'</button>'+
@@ -929,7 +961,7 @@ function sharedModeTimeNavigation(){
   '<button type="button" data-go-time-shift="+day">'+t('+ يوم','+ Day')+'</button></div>'+
   '<form id="go-time-form" class="mx-go-time-form">'+
   '<label for="go-time-input">'+t('تاريخ وساعة محددين','Choose date & time')+'</label>'+
-  '<input id="go-time-input" name="moment" type="datetime-local" min="1800-01-01T00:00" max="2399-12-31T23:59" step="60" required value="'+localValue(selected,active.zone)+'">'+
+  '<input id="go-time-input" name="moment" type="datetime-local" min="1800-01-01T00:00" max="2399-12-31T23:59" step="60" required value="'+(screen==='travelmode'?localValue(selected,observedZone()):localValue(selected,active.zone))+'">'+
   '<button class="primary" type="submit">'+t('اعرض المؤشرات','Show gauges')+'</button></form>'+
   '</section>';
 }
@@ -1053,6 +1085,15 @@ function travelSymbol(id:string){
 }
 /** Travel Mode is a concise Philippines-focused selection of the same live
  * twelve calculated indicators, not a new probability model. */
+function travelLocationPanel(){
+ const cards=travelZones.map(z=>{
+  const city=t(z.ar,z.en);
+  const c=chart(selected,{...active,lat:z.lat,lon:z.lon,known:true},false,true);
+  const format=(angle:number|null)=>angle===null?'—':signName(angle)+' '+degreesInSign(angle,2)+'°';
+  return '<article class="mx-travel-city"><strong>'+city+'</strong><time datetime="'+selected.toISOString()+'">'+esc(dateText(selected,{timeStyle:'short',dateStyle:'medium',timeZone:z.zone}))+'</time><small>ASC '+format(c.asc)+' · MC '+format(c.mc)+'</small></article>';
+ }).join('');
+ return '<section class="panel mx-travel-location"><div class="section-title"><h2>'+t('توقيت وموقع الرصد','Travel time & observer location')+'</h2><select id="mx-travel-zone" aria-label="'+t('منطقة وقت السفر','Travel time zone')+'"><option value="birth">'+t('مدينة الميلاد','Birth city')+'</option>'+travelZones.map(z=>'<option value="'+z.key+'" '+(travelZoneKey===z.key?'selected':'')+'>'+t(z.ar,z.en)+'</option>').join('')+'</select></div><div class="mx-travel-cities">'+cards+'</div><p class="subtle">'+t('المقارنة لخارطة السماء بنفس اللحظة في مركزي المدينتين. تبديل التوقيت لا يغيّر معلومات ميلادك أو مؤشراتك الشخصية.','Current sky comparison at both city centers at the same instant. Changing display time does not alter natal data or personal scores.')+'</p></section>';
+}
 function travelModePage(){
  const calculated=derivedMetrics(liveGaugeSky().scores),groups=travelMetricsByGroup(calculated);
  const seenTravelContacts=new Set<string>();
@@ -1063,7 +1104,7 @@ function travelModePage(){
   '<div class="mx-focus-metrics mx-travel-grid">'+group.rows.map(({id,metric})=>quickGaugeCard(metric,travelSymbol(id),undefined,id,seenTravelContacts)).join('')+'</div></section>'
  ).join('');
  return '<div class="mx-travel-mode-page mx-quick-gauges" data-section="travelmode">'+
-  sharedModeTimeNavigation()+symbolicIndexNote()+sections+liveAsteroidContacts(5)+
+  travelLocationPanel()+sharedModeTimeNavigation()+symbolicIndexNote()+sections+liveAsteroidContacts(5)+
   '</div>';
 }
 /** Calculate only the six requested bodies from valid Swiss SE1 files,
@@ -1602,15 +1643,24 @@ function moonPushSchedule():MoonPushEvent[]{
 }
 function settingsPage(){return `<div class="settings-layout"><section class="panel"><div class="section-title"><h2>${t('ملفي الشخصي','My profile')}</h2>${tag(t('محلي فقط','Local only'),'cyan')}</div>${profileForm(active)}</section><div><section class="panel"><h2>${t('اللغة والمظهر','Language & appearance')}</h2><div class="setting-row"><span>${t('لغة الواجهة','Interface language')}</span><button class="secondary" id="settings-language">${lang==='ar'?'English':'العراقي'}</button></div><div class="setting-row"><label for="clock-format">${t('نظام الساعة','Clock format')}</label><select id="clock-format"><option value="24" ${clockFormat==='24'?'selected':''}>24-hour · 23:45</option><option value="12" ${clockFormat==='12'?'selected':''}>12-hour · 11:45 PM</option></select></div><div class="setting-row"><span>${t('المظهر','Appearance')}</span><b>${t('ليلي · MX Astro','Dark · MX Astro')}</b></div></section><section class="panel"><h2>${t('بياناتك تحت سيطرتك','Your data, your control')}</h2><p>${t('زر «تصدير نسخة احتياطية» ينزّل ملف JSON عادي، حتى لو خزنتك مشفّرة. إذا تريد الملف بكلمة سر، اختار «تصدير مشفّر».','Export backup downloads plain JSON, even with the local vault enabled. Choose Export encrypted for a password-protected file.')}</p><div class="button-row"><button class="secondary" id="backup">${t('تصدير نسخة احتياطية','Export backup')}</button><label class="secondary file-label">${t('استيراد نسخة','Import backup')}<input type="file" accept="application/json,.json" id="restore"></label></div><div class="secure-backup"><h3>${t("نسخة احتياطية مشفّرة","Encrypted backup")}</h3><p>${t("أدخل كلمة سر قوية من 12 حرف على الأقل. يتشفّر الملف بـAES-256-GCM على جهازك، وكلمة السر ما تنرسل للسيرفر ولا تنحفظ. إذا نسيتها ما نكدر نسترجع النسخة. إذا تريد تشفّر الملفات والسجل داخل المتصفح هم، استخدم الخزنة المحلية.","Enter a strong passphrase of at least 12 characters. The export is AES-256-GCM encrypted on your device; the passphrase is neither uploaded nor saved. A lost passphrase cannot be recovered. Use the local vault to encrypt profiles and the journal in this browser as well.")}</p><label class="secure-password">${t("كلمة سر النسخة المشفّرة","Encrypted backup passphrase")}<input id="secure-passphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="${t("12 حرف على الأقل","At least 12 characters")}"></label><div class="button-row"><button class="secondary" id="secure-backup">${t("تصدير مشفّر","Export encrypted")}</button><label class="secondary file-label">${t("استيراد ملف مشفّر","Import encrypted")}<input id="secure-restore" type="file" accept=".json,application/json"></label></div></div><section class="vault-settings"><h3>${t('خزنة محلية مشفّرة · AES-256','Encrypted local vault · AES-256')}</h3><p>${vaultOpened()?t('الخزنة مفعّلة: ملفاتك وسجل علاقاتك محفوظة مشفّرة على هذا الجهاز، وكلمة السر مطلوبة بكل فتح جديد. إذا نسيتها لا يمكن استرجاع البيانات.','Vault enabled: profiles and private journal are stored encrypted at rest on this device. You must unlock on each new page load; losing your password means losing access.'):t('فعّل حماية بيانات هذا المتصفح نفسه، مو بس النسخ الاحتياطية. التفعيل يشفّر الملفات وسجل العلاقات ويتحقق من فكها قبل إزالة النسخ العادية. احتفظ بنسخة احتياطية مشفّرة قبل التفعيل.','Protect the browser data itself, not just exported backups. Migration encrypts and verifies before deleting legacy plaintext. Export an encrypted backup before enabling.')}</p>${!isVaultConfigured()?'<label class="secure-password">'+t('كلمة سر الخزنة · 12 حرف على الأقل','Vault passphrase · minimum 12 characters')+'<input id="vault-password" type="password" minlength="12" maxlength="256" autocomplete="new-password"></label><button class="secondary" id="vault-enable">'+t('فعّل التشفير المحلي','Enable encrypted local storage')+'</button>':'<span class="vault-enabled-indicator">'+t('التشفير المحلي فعّال','At-rest encryption enabled')+'</span>'}</section><section class="mx-sync-panel"><h3>${t('المزامنة المشفّرة بين الآيفون والكمبيوتر','Encrypted iPhone & computer sync')}</h3><p>${t('الملفات والسجل يتشفّرون على جهازك بكلمة سر ما تنرسل للسيرفر. أنشئ رمز مشاركة عشوائي وانسخه للجهاز الثاني، واستعمل نفس كلمة السر هناك. المزامنة تبدأ بإجراء منك، ولا تشتغل تلقائياً بالخلفية.','Profiles and journal are encrypted on your device with a passphrase never sent to the server. Create a random sync code, copy it to your other device and use the same passphrase there. Sync is manual, not automatic background sync.')}</p><label class="secure-password">${t('رمز الاتصال بين الأجهزة، احفظه بمكان خاص','Private cross-device connection code')}<textarea id="sync-code" rows="3" autocomplete="off" spellcheck="false" placeholder="${t('أنشئ رمز أو الصق رمز جهازك الثاني','Create or paste your other device’s code')}">${esc(syncCode)}</textarea></label><div class="button-row"><button class="secondary" id="sync-new">${t('أنشئ رمز جديد','Create new sync code')}</button><button class="secondary" id="sync-copy">${t('انسخ الرمز','Copy code')}</button><button class="secondary" id="sync-test">${t('افحص اتصال السيرفر','Check server connection')}</button></div><label class="secure-password">${t('كلمة سر تشفير النسخة المشتركة · 12 حرف على الأقل','Shared encryption passphrase · at least 12 characters')}<input type="password" id="sync-passphrase" minlength="12" maxlength="256" autocomplete="new-password"></label><div class="button-row"><button class="primary" id="sync-upload">${t('ارفع النسخة المشفّرة','Upload encrypted version')}</button><button class="secondary" id="sync-download">${t('نزّل وادمج النسخة المشفّرة','Download and merge encrypted version')}</button></div><small>${t('مهم: احتفظ بالرمز وكلمة السر منفصلين. فقدانهم يعني عدم القدرة على استرجاع النسخة. قبل رفع تعديل جديد من جهاز ثاني، نزّل آخر نسخة أولاً حتى ما تنمسح تغييراتك.','Important: keep the connection code and passphrase separate. They cannot be recovered. Download and merge the latest version before uploading from another device to prevent overwrites.')}</small></section><button class="text-button danger" id="delete-profile">${t('حذف الملف الحالي','Delete current profile')}</button></section><section class="panel"><h2>${t('نصّب MX Astro','Install MX Astro')}</h2><p>${t('على الآيفون: Safari ← مشاركة ← إضافة إلى الشاشة الرئيسية. بعد أول تحميل كامل، الحسابات تشتغل بدون إنترنت.','On iPhone: Safari → Share → Add to Home Screen. After the first complete load, calculations work offline.')}</p><button id="install" class="secondary">${t('التثبيت على الجهاز','Install on device')}</button></section><section class="panel"><div class="section-title"><h2>${t("MX Eye · تنبيهات المتصفح","MX Eye · Browser alerts")}</h2>${tag(eyeSettings.enabled?t("مفعّل","Enabled"):t("متوقف","Off"))}</div><p>${t("تنبيهات أثناء فتح الموقع فقط: دخول القمر، بداية خلو المسار، مراجعة كل ساعة أو كل يوم. على الآيفون تنبيهات الخلفية تحتاج تثبيت PWA وخدمة Web Push مستقلة. للتنبيه والنظام مغلق، استخدم تصدير الموعد إلى التقويم.","Alerts work while this page is open: Moon ingress/VOC and optional hourly/daily check-ins. Background iPhone alerts require an installed PWA and separate Web Push infrastructure. For reminders with the site closed, export events to your device calendar.")}</p><button class="secondary" id="eye-toggle">${eyeSettings.enabled?t("إيقاف MX Eye","Disable MX Eye"):t("تشغيل MX Eye","Enable MX Eye")}</button><div class="eye-options"><label><input type="checkbox" data-eye="moon" ${eyeSettings.moon?"checked":""}>${t("تنبيه القمر قبل 15 دقيقة","Moon alerts 15 minutes early")}</label><label><input type="checkbox" data-eye="hourly" ${eyeSettings.hourly?"checked":""}>${t("تذكير كل ساعة أثناء فتح الصفحة","Hourly check-in while page is open")}</label><label><input type="checkbox" data-eye="daily" ${eyeSettings.daily?"checked":""}>${t("مراجعة يومية الساعة 8 صباحاً حسب منطقتك الزمنية","Daily 8 AM check-in in your selected time zone")}</label></div><div class="push-settings-panel"><h3>${t('MX Eye · إشعارات الخلفية','MX Eye · Background Web Push')}</h3><p>${t('على الآيفون: ثبّت MX Astro على الشاشة الرئيسية وافتحه من الأيقونة. يحتاج اتصال بالإنترنت، إذن الإشعارات، اشتراك جهازك، وقاعدة D1 ومجدول Cloudflare مفعّلين. يُرسل فقط منطقتك الزمنية وأوقات أحداث القمر، مو اسمك أو تاريخ ميلادك.','On iPhone, install MX Astro on the Home Screen and launch the icon. Requires internet, notification permission, device subscription, and an active D1-backed Cloudflare scheduler. Only your timezone and upcoming Moon event times are stored, never your name or birth date.')}</p><div class="button-row"><button class="secondary" id="push-status">${t('تحقق من خدمة الخلفية','Check push service')}</button><button class="primary" id="push-subscribe">${t('تفعيل / تحديث تنبيهات الخلفية','Enable / update background push')}</button><button class="secondary" id="push-test">${t('إشعار تجريبي','Send test push')}</button><button class="text-button danger" id="push-unsubscribe">${t('إلغاء اشتراك هذا الجهاز','Unsubscribe this device')}</button></div><small>${t('الجدولة الخلفية كل 15 دقيقة تقريباً. إشعارات القمر القادمة تتجدد من الصفحة، لذلك افتحها دورياً لتجديد جدول الأسابيع القادمة.','Background delivery checks every 15 minutes. Upcoming Moon events are refreshed when you open the app and resubscribe; renew them periodically.')}</small></div></section></div></div>`}
 function bind(){root.querySelectorAll<HTMLButtonElement>('[data-go]').forEach(b=>b.onclick=()=>navigate(b.dataset.go!));
+ on('mx-compact',()=>{compactLayout=!compactLayout;localStorage.setItem('mx.layout.compact',compactLayout?'yes':'no');document.documentElement.dataset.mxCompact=compactLayout?'yes':'no';root.querySelector('#mx-compact')?.setAttribute('aria-pressed',String(compactLayout))});
+ const travelSelector=root.querySelector<HTMLSelectElement>('#mx-travel-zone');
+ if(travelSelector)travelSelector.onchange=()=>{travelZoneKey=travelSelector.value;render()};
+ root.querySelectorAll<HTMLButtonElement>('[data-radar-hours]').forEach(b=>b.onclick=()=>{radarHours=b.dataset.radarHours==='48'?48:24;render()});
+ root.querySelectorAll<HTMLButtonElement>('[data-radar-direction]').forEach(b=>b.onclick=()=>{radarDirection=b.dataset.radarDirection==='past'?'past':'future';render()});
+ root.querySelectorAll<HTMLButtonElement>('[data-radar-kind]').forEach(b=>b.onclick=()=>{radarKind=b.dataset.radarKind as typeof radarKind;render()});
+ root.querySelectorAll<HTMLButtonElement>('[data-radar-reminder]').forEach(b=>b.onclick=()=>{const at=Number(b.dataset.radarTime),title=b.dataset.radarTitle;if(!Number.isFinite(at)||!title)return;calendarDownload(calendarEvent({start:new Date(at),end:new Date(at+60000),title,description:t('موعد فلكي محسوب؛ ليس توقعاً شخصياً.','Calculated celestial event, not a personal prediction.'),id:'mx-radar-'+at+'-'+b.dataset.radarReminder}),'mx-astro-event.ics')});
+ root.querySelectorAll<HTMLButtonElement>('[data-radar-at]').forEach(b=>b.onclick=()=>{const at=Number(b.dataset.radarAt);if(Number.isFinite(at))updateTime(new Date(at),true)});
+
  root.querySelectorAll<HTMLButtonElement>('[data-go-time-shift]').forEach(button=>button.onclick=()=>{
-  try{updateTime(shiftGoTime(selected,active.zone,button.dataset.goTimeShift as GoTimeStep),true)}
+  try{if(screen==='travelmode')updateTime(shiftGoTime(selected,observedZone(),button.dataset.goTimeShift as GoTimeStep),true);else updateTime(shiftGoTime(selected,active.zone,button.dataset.goTimeShift as GoTimeStep),true)}
   catch(err){toast(t('تعذّر حساب الوقت المحدد.','Could not calculate the selected time.')+' '+String(err))}
  });
  const goTimeForm=root.querySelector<HTMLFormElement>('#go-time-form');
  if(goTimeForm)goTimeForm.onsubmit=event=>{
   event.preventDefault();
   if(!goTimeForm.reportValidity())return;
-  try{updateTime(zonedInstant(String(new FormData(goTimeForm).get('moment')),active.zone),true)}
+  try{if(screen==='travelmode')updateTime(zonedInstant(String(new FormData(goTimeForm).get('moment')),observedZone()),true);else updateTime(zonedInstant(String(new FormData(goTimeForm).get('moment')),active.zone),true)}
   catch(err){toast(t('الساعة غير موجودة أو مكررة بسبب التوقيت الصيفي.','This local time is missing or ambiguous due to daylight saving.'))}
  };
  if(screen==='eclipses')refreshEclipseCountryNames();
