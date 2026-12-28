@@ -35,6 +35,33 @@ async function photonPlaces(query:string):Promise<City[]>{
 
 export async function onRequestGet({request}:{request:Request}){
  const url=new URL(request.url),query=(url.searchParams.get('q')??'').trim();
+ // Resolve arbitrary observer coordinates, including places absent from city indexes.
+ if(url.searchParams.has('lat')||url.searchParams.has('lon')){
+  const rawLat=url.searchParams.get('lat')?.trim(),rawLon=url.searchParams.get('lon')?.trim();
+  const lat=Number(rawLat),lon=Number(rawLon);
+  const json=(x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers:{...headers,'Cache-Control':'private, no-store'}});
+  if(!rawLat||!rawLon||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return json({error:'Invalid coordinates'},400);
+  try{
+   const tzURL='https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:String(lat),longitude:String(lon),timezone:'auto',forecast_days:'1',daily:'sunrise'});
+   const result=await fetch(tzURL,{signal:AbortSignal.timeout(8000)});
+   if(!result.ok)throw Error('Timezone unavailable');
+   const {timezone:zone}=await result.json() as {timezone?:string};
+   if(!zone||zone.length>80)throw Error('Timezone unavailable');
+   new Intl.DateTimeFormat('en',{timeZone:zone});
+   let name=lat.toFixed(5)+', '+lon.toFixed(5);
+   if(url.searchParams.get('reverse')==='1'){
+    try{
+     const reverse=await fetch('https://photon.komoot.io/reverse?'+new URLSearchParams({lat:String(lat),lon:String(lon),limit:'1'}),{signal:AbortSignal.timeout(5000)});
+     if(reverse.ok){
+      const body=await reverse.json() as {features?:{properties?:Record<string,unknown>}[]},p=body.features?.[0]?.properties;
+      const parts=[p?.city??p?.town??p?.village??p?.name,p?.state,p?.country].filter((x):x is string=>typeof x==='string'&&Boolean(x.trim()));
+      if(parts.length)name=[...new Set(parts)].join(', ').slice(0,180);
+     }
+    }catch{}
+   }
+   return json({name,lat,lon,zone});
+  }catch{return json({error:'Timezone lookup unavailable; choose a timezone manually'},502)}
+ }
  if(query.length<2||query.length>80)return new Response(JSON.stringify({error:'Search for a city using 2–80 characters'}),{status:400,headers});
  const upstream='https://geocoding-api.open-meteo.com/v1/search?'+new URLSearchParams({name:query,count:'10',language:'en',format:'json'}).toString();
  try{

@@ -25,7 +25,9 @@ import './intelligence.css';
 import './dropdown.css';
 import {installDropdowns,closeDropdown,dropdownIsOpen} from './dropdown.ts';
 import {backgroundMotion} from './backgroundMotion.ts';
-import {limitSkyEvents,travelZones} from './intelligence.ts';
+import {limitSkyEvents} from './intelligence.ts';
+import {TRAVEL_LOCATION_KEY,readTravelLocation,resolvedTravelLocation,parseTravelPlace,validCoordinates,validZone,coordinateLabel,type TravelLocation,type TravelPlace} from './travelLocation.ts';
+import './travelLocation.css';
 import {lunarMansionWindow,type LunarMansionWindow} from './moonMansions.ts';
 import {astroCalendarFullMonths,astroCalendarGridPosition,shouldAdvanceCalendarAnchor,calendarDaySynthesis,calendarMomentEvidence,CALENDAR_SAMPLE_HOURS,type AstroCalendarDay,type AstroCalendarRating,type CalendarDayRating} from './astroCalendar.ts';
 import {optionalComparison,distinctParagraphs} from './reading.ts';
@@ -115,8 +117,14 @@ let aiConnection={checked:false,configured:false,provider:'none',model:'Qwen3'};
 async function refreshAIConnection(){try{const response=await fetch('/api/explain',{cache:'no-store',signal:AbortSignal.timeout(8000)});const result=await response.json();aiConnection={checked:true,configured:result.configured===true,provider:String(result.provider??'none'),model:String(result.model??'Qwen3')};}catch{aiConnection={checked:true,configured:false,provider:'none',model:'Qwen3'}}if(screen==='ai'){updateLiveQwenCard();void refreshLiveQwen(true)}}
 let compactLayout=localStorage.getItem('mx.layout.compact')==='yes';
 let radarHours:24|48=24,radarDirection:'future'|'past'='future',radarKind:'all'|'aspect'|'ingress'|'station'='all';
-let travelZoneKey='birth';
-const observedZone=()=>screen==='travelmode'?(travelZones.find(z=>z.key===travelZoneKey)?.zone??active.zone):active.zone;
+let travelLocation=readTravelLocation(localStorage.getItem(TRAVEL_LOCATION_KEY));
+const travelObserver=()=>resolvedTravelLocation(travelLocation,{name:active.city,zone:active.zone,lat:active.lat,lon:active.lon});
+const observedZone=()=>screen==='travelmode'?travelObserver().zone:active.zone;
+function setTravelLocation(next:TravelLocation){
+ travelLocation=next;
+ try{localStorage.setItem(TRAVEL_LOCATION_KEY,JSON.stringify(next))}catch{toast(t('تعذّر حفظ الموقع بهذا المتصفح.','This browser could not save the location.'))}
+ render();
+}
 let uiMode:'simple'|'pro'=localStorage.getItem('mx.uiMode')==='pro'?'pro':'simple';
 type FocusEvent={name:string;at:Date;mark:string;personal:boolean;reading:FocusReadingInput};
 let focusScan:{key:string;events:FocusEvent[];running:boolean;done:boolean}|null=null;
@@ -264,7 +272,7 @@ function render(){
  document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.documentElement.lang=lang==='ar'?'ar-IQ':'en';
  document.documentElement.dataset.uiMode=uiMode;
  document.documentElement.dataset.mxCompact=compactLayout?'yes':'no';
- root.innerHTML=`<div class="shell ${uiMode==='simple'?'mx-simple':'mx-professional'}"><aside class="sidebar"><a class="brand" href="#today"><span class="brand-wordmark"><i>MX</i> Astro</span></a>${nav(primaryRoutes)}</aside><div class="workspace"><header class="topbar"><a class="mobile-brand" href="#today"><b class="brand-wordmark"><i>MX</i> Astro</b></a><div class="top-actions"><button id="mx-compact" class="mx-compact-toggle" aria-pressed="${compactLayout}" aria-label="${t('عرض مضغوط','Compact layout')}" title="${t('عرض مضغوط','Compact layout')}">▤</button><button class="language" id="language">${lang==='ar'?'EN':'عربي'}</button><button id="tools" class="icon-button mobile-tools" aria-label="${t('أدوات أكثر','More tools')}">⋯</button><button class="avatar" style="--mx-avatar-hue:${personHue(active.id)}" data-go="settings" aria-label="${t('الملف الشخصي','Profile')}">${esc(active.name.slice(0,1))}</button></div></header><main id="main"><div class="page-heading"><div>${hidePageHeadingTitle?'':`<div class="eyebrow">MX ASTRO · ${labels[primarySection(screen)]?.()??labels.today()}</div>${screen==='chart'||screen==='evidence'?'':`<h1>${labels[screen]?.()??labels.today()}</h1>`}`}<p><span id="live-page-clock">${dateText(selected)}</span> <span class="location">⌖ ${esc(placeCityLabel(screen==='chart'?chartOwnerProfile().city:screen==='travelmode'&&travelZoneKey!=='birth'?timezoneCityLabel(observedZone()):active.city))}</span></p></div><div class="heading-actions"><label class="sr-only" for="active-profile">${t('الملف النشط','Active profile')}</label><select id="active-profile">${topProfileOptions()}</select><button class="icon-button" id="refresh" aria-label="${t('تحديث','Refresh')}">↻</button></div></div>${demoNotice()}${error?`<div class="alert">${esc(error)}</div>`:''}<div id="live-view-body">${!ready?`<section class="loading panel"><div class="orbital-loader">◎</div><h2>${t('لحظة ونفتح خارطتك…','Opening your observatory…')}</h2><p>${t('دا نحسب مواقع الكواكب للوقت اللي اخترته.','Loading the local engine and ephemeris data.')}</p></section>`:content()}</div></main>${nav(primaryRoutes,true)}</div></div><dialog id="detail"><div id="dialog-content"></div></dialog><div class="toast" role="status" aria-live="polite" id="toast"></div>`;
+ root.innerHTML=`<div class="shell ${uiMode==='simple'?'mx-simple':'mx-professional'}"><aside class="sidebar"><a class="brand" href="#today"><span class="brand-wordmark"><i>MX</i> Astro</span></a>${nav(primaryRoutes)}</aside><div class="workspace"><header class="topbar"><a class="mobile-brand" href="#today"><b class="brand-wordmark"><i>MX</i> Astro</b></a><div class="top-actions"><button id="mx-compact" class="mx-compact-toggle" aria-pressed="${compactLayout}" aria-label="${t('عرض مضغوط','Compact layout')}" title="${t('عرض مضغوط','Compact layout')}">▤</button><button class="language" id="language">${lang==='ar'?'EN':'عربي'}</button><button id="tools" class="icon-button mobile-tools" aria-label="${t('أدوات أكثر','More tools')}">⋯</button><button class="avatar" style="--mx-avatar-hue:${personHue(active.id)}" data-go="settings" aria-label="${t('الملف الشخصي','Profile')}">${esc(active.name.slice(0,1))}</button></div></header><main id="main"><div class="page-heading"><div>${hidePageHeadingTitle?'':`<div class="eyebrow">MX ASTRO · ${labels[primarySection(screen)]?.()??labels.today()}</div>${screen==='chart'||screen==='evidence'?'':`<h1>${labels[screen]?.()??labels.today()}</h1>`}`}<p><span id="live-page-clock">${dateText(selected)}</span> <span class="location">⌖ ${esc(placeCityLabel(screen==='chart'?chartOwnerProfile().city:screen==='travelmode'?travelObserver().name:active.city))}</span></p></div><div class="heading-actions"><label class="sr-only" for="active-profile">${t('الملف النشط','Active profile')}</label><select id="active-profile">${topProfileOptions()}</select><button class="icon-button" id="refresh" aria-label="${t('تحديث','Refresh')}">↻</button></div></div>${demoNotice()}${error?`<div class="alert">${esc(error)}</div>`:''}<div id="live-view-body">${!ready?`<section class="loading panel"><div class="orbital-loader">◎</div><h2>${t('لحظة ونفتح خارطتك…','Opening your observatory…')}</h2><p>${t('دا نحسب مواقع الكواكب للوقت اللي اخترته.','Loading the local engine and ephemeris data.')}</p></section>`:content()}</div></main>${nav(primaryRoutes,true)}</div></div><dialog id="detail"><div id="dialog-content"></div></dialog><div class="toast" role="status" aria-live="polite" id="toast"></div>`;
  bind();
  if(screen==='eclipses')tickEclipseCountdowns(Date.now());
  // Today uses the cached whole-sky event scan; no natal-only background scan.
@@ -956,7 +964,7 @@ function sharedModeTimeNavigation(){
  return '<section class="panel mx-go-time-nav" aria-label="'+t('اختيار وقت المؤشرات','Indicator time selection')+'">'+
   '<div class="mx-go-time-heading"><div><span class="mx-go-time-status '+(liveTimePinned?'is-selected':'is-live')+'">'+(liveTimePinned?t('وقت مختار','Selected time'):t('مباشر الآن','Live now'))+'</span>'+
   '<strong>'+dateText(selected,{weekday:'short',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+'</strong>'+
-  '<small>'+esc(timezoneCityLabel(observedZone()))+'</small></div>'+
+  '<small>'+esc(screen==='travelmode'?placeCityLabel(travelObserver().name):timezoneCityLabel(observedZone()))+'</small></div>'+
   '<button type="button" class="secondary mx-go-now" data-now>'+t('هسّه ↻','Now ↻')+'</button></div>'+
   '<div class="mx-go-time-jumps">'+
   '<button type="button" data-go-time-shift="-day">'+t('− يوم','− Day')+'</button>'+
@@ -1090,13 +1098,24 @@ function travelSymbol(id:string){
 /** Travel Mode is a concise Philippines-focused selection of the same live
  * twelve calculated indicators, not a new probability model. */
 function travelLocationPanel(){
- const cards=travelZones.map(z=>{
-  const city=t(z.ar,z.en);
-  const c=chart(selected,{...active,lat:z.lat,lon:z.lon,known:true},false,true);
-  const format=(angle:number|null)=>angle===null?'—':signName(angle)+' '+degreesInSign(angle,2)+'°';
-  return '<article class="mx-travel-city"><strong>'+city+'</strong><time datetime="'+selected.toISOString()+'">'+esc(dateText(selected,{timeStyle:'short',dateStyle:'medium',timeZone:z.zone}))+'</time><small>ASC '+format(c.asc)+' · MC '+format(c.mc)+'</small></article>';
- }).join('');
- return '<section class="panel mx-travel-location"><div class="section-title"><h2>'+t('توقيت وموقع الرصد','Travel time & observer location')+'</h2><select id="mx-travel-zone" aria-label="'+t('منطقة وقت السفر','Travel time zone')+'"><option value="birth">'+t('مدينة الميلاد','Birth city')+'</option>'+travelZones.map(z=>'<option value="'+z.key+'" '+(travelZoneKey===z.key?'selected':'')+'>'+t(z.ar,z.en)+'</option>').join('')+'</select></div><div class="mx-travel-cities">'+cards+'</div><p class="subtle">'+t('المقارنة لخارطة السماء بنفس اللحظة في مركزي المدينتين. تبديل التوقيت لا يغيّر معلومات ميلادك أو مؤشراتك الشخصية.','Current sky comparison at both city centers at the same instant. Changing display time does not alter natal data or personal scores.')+'</p></section>';
+ const z=travelObserver(),city=travelLocation.kind==='birth'?t('مدينة الميلاد','Birth city')+' · '+placeCityLabel(z.name):z.name;
+ const format=(angle:number|null)=>angle===null||!Number.isFinite(angle)?'—':signName(angle)+' '+degreesInSign(angle,2)+'°';
+ let angles='ASC — · MC —';
+ try{const c=chart(selected,{...active,lat:z.lat,lon:z.lon,known:true},false,true);angles='ASC '+format(c.asc)+' · MC '+format(c.mc)}catch{}
+ const zones=zoneChoices(z.zone).map(zone=>'<option value="'+esc(zone)+'">'+esc(zone.replaceAll('_',' '))+'</option>').join('');
+ return '<section class="panel mx-travel-location"><div class="section-title"><h2>'+t('توقيت وموقع الرصد','Travel time & observer location')+'</h2></div>'+
+  '<details id="mx-travel-picker" class="mx-travel-picker"><summary aria-label="'+t('اختيار موقع الرصد','Choose observer location')+'"><span>⌖</span><strong>'+esc(city)+'</strong><span class="mx-location-chevron" aria-hidden="true">⌄</span></summary>'+
+  '<div class="mx-location-popup"><form id="mx-travel-search" class="mx-location-search"><input type="search" id="mx-travel-query" aria-label="'+t('ابحث عن أي مكان بالعالم','Search any location worldwide')+'" placeholder="'+t('ابحث عن مدينة، منطقة، شارع…','Search a city, area, street…')+'" autocomplete="off" maxlength="80"><button type="submit" class="secondary">'+t('بحث','Search')+'</button></form>'+
+  '<div id="mx-travel-results" class="mx-location-results" aria-live="polite"></div>'+
+  '<button type="button" id="mx-travel-birth" class="mx-location-action">'+t('مدينة الميلاد','Birth city')+' · '+esc(placeCityLabel(active.city))+(travelLocation.kind==='birth'?' <span>✓</span>':'')+'</button>'+
+  '<button type="button" id="mx-travel-device" class="mx-location-action">'+t('استخدم موقعي الحالي','Use my current location')+' <span>⌖</span></button>'+
+  '<details class="mx-coordinate-panel"><summary>'+t('موقع غير موجود؟ أدخل الإحداثيات','Unlisted location? Enter coordinates')+'</summary><form id="mx-travel-coordinates">'+
+  '<input name="name" maxlength="120" placeholder="'+t('اسم الموقع (اختياري)','Location name (optional)')+'" aria-label="'+t('اسم الموقع','Location name')+'">'+
+  '<div class="mx-coordinate-grid"><label>'+t('خط العرض','Latitude')+'<input name="observer-lat" type="number" required step="any" min="-90" max="90" dir="ltr" placeholder="33.3152"></label><label>'+t('خط الطول','Longitude')+'<input name="observer-lon" type="number" required step="any" min="-180" max="180" dir="ltr" placeholder="44.3661"></label></div>'+
+  '<label>'+t('المنطقة الزمنية','Time zone')+'<select name="zone"><option value="auto">'+t('تلقائي من الإحداثيات','Automatic from coordinates')+'</option>'+zones+'</select></label><button type="submit" class="primary">'+t('اختيار الموقع','Select location')+'</button></form></details>'+
+  '<div id="mx-travel-status" role="status" class="subtle"></div></div></details>'+
+  '<article class="mx-travel-city mx-travel-selected"><strong>'+esc(z.name)+'</strong><time datetime="'+selected.toISOString()+'">'+esc(dateText(selected,{timeStyle:'short',dateStyle:'medium',timeZone:z.zone}))+'</time><small>'+esc(z.zone)+' · <bdi>'+coordinateLabel(z.lat,z.lon)+'</bdi></small><small>'+esc(angles)+'</small></article>'+
+  '<p class="subtle">'+t('الموقع المختار ينحفظ بهذا المتصفح ويبقى ثابت إلى أن تغيّره. ما يغيّر معلومات ميلادك أو مؤشراتك الشخصية.','Your selected location is saved in this browser until you change it. It does not change your birth data or personal indices.')+'</p></section>';
 }
 function travelModePage(){
  const calculated=derivedMetrics(liveGaugeSky().scores),groups=travelMetricsByGroup(calculated);
@@ -1646,10 +1665,78 @@ function moonPushSchedule():MoonPushEvent[]{
  return events.sort((a,b)=>a.at.localeCompare(b.at)).slice(0,80);
 }
 function settingsPage(){return `<div class="settings-layout"><section class="panel"><div class="section-title"><h2>${t('ملفي الشخصي','My profile')}</h2>${tag(t('محلي فقط','Local only'),'cyan')}</div>${profileForm(active)}</section><div><section class="panel"><h2>${t('اللغة والمظهر','Language & appearance')}</h2><div class="setting-row"><span>${t('لغة الواجهة','Interface language')}</span><button class="secondary" id="settings-language">${lang==='ar'?'English':'العراقي'}</button></div><div class="setting-row"><label for="clock-format">${t('نظام الساعة','Clock format')}</label><select id="clock-format"><option value="24" ${clockFormat==='24'?'selected':''}>24-hour · 23:45</option><option value="12" ${clockFormat==='12'?'selected':''}>12-hour · 11:45 PM</option></select></div><div class="setting-row"><span>${t('المظهر','Appearance')}</span><b>${t('ليلي · MX Astro','Dark · MX Astro')}</b></div></section><section class="panel"><h2>${t('بياناتك تحت سيطرتك','Your data, your control')}</h2><p>${t('زر «تصدير نسخة احتياطية» ينزّل ملف JSON عادي، حتى لو خزنتك مشفّرة. إذا تريد الملف بكلمة سر، اختار «تصدير مشفّر».','Export backup downloads plain JSON, even with the local vault enabled. Choose Export encrypted for a password-protected file.')}</p><div class="button-row"><button class="secondary" id="backup">${t('تصدير نسخة احتياطية','Export backup')}</button><label class="secondary file-label">${t('استيراد نسخة','Import backup')}<input type="file" accept="application/json,.json" id="restore"></label></div><div class="secure-backup"><h3>${t("نسخة احتياطية مشفّرة","Encrypted backup")}</h3><p>${t("أدخل كلمة سر قوية من 12 حرف على الأقل. يتشفّر الملف بـAES-256-GCM على جهازك، وكلمة السر ما تنرسل للسيرفر ولا تنحفظ. إذا نسيتها ما نكدر نسترجع النسخة. إذا تريد تشفّر الملفات والسجل داخل المتصفح هم، استخدم الخزنة المحلية.","Enter a strong passphrase of at least 12 characters. The export is AES-256-GCM encrypted on your device; the passphrase is neither uploaded nor saved. A lost passphrase cannot be recovered. Use the local vault to encrypt profiles and the journal in this browser as well.")}</p><label class="secure-password">${t("كلمة سر النسخة المشفّرة","Encrypted backup passphrase")}<input id="secure-passphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="${t("12 حرف على الأقل","At least 12 characters")}"></label><div class="button-row"><button class="secondary" id="secure-backup">${t("تصدير مشفّر","Export encrypted")}</button><label class="secondary file-label">${t("استيراد ملف مشفّر","Import encrypted")}<input id="secure-restore" type="file" accept=".json,application/json"></label></div></div><section class="vault-settings"><h3>${t('خزنة محلية مشفّرة · AES-256','Encrypted local vault · AES-256')}</h3><p>${vaultOpened()?t('الخزنة مفعّلة: ملفاتك وسجل علاقاتك محفوظة مشفّرة على هذا الجهاز، وكلمة السر مطلوبة بكل فتح جديد. إذا نسيتها لا يمكن استرجاع البيانات.','Vault enabled: profiles and private journal are stored encrypted at rest on this device. You must unlock on each new page load; losing your password means losing access.'):t('فعّل حماية بيانات هذا المتصفح نفسه، مو بس النسخ الاحتياطية. التفعيل يشفّر الملفات وسجل العلاقات ويتحقق من فكها قبل إزالة النسخ العادية. احتفظ بنسخة احتياطية مشفّرة قبل التفعيل.','Protect the browser data itself, not just exported backups. Migration encrypts and verifies before deleting legacy plaintext. Export an encrypted backup before enabling.')}</p>${!isVaultConfigured()?'<label class="secure-password">'+t('كلمة سر الخزنة · 12 حرف على الأقل','Vault passphrase · minimum 12 characters')+'<input id="vault-password" type="password" minlength="12" maxlength="256" autocomplete="new-password"></label><button class="secondary" id="vault-enable">'+t('فعّل التشفير المحلي','Enable encrypted local storage')+'</button>':'<span class="vault-enabled-indicator">'+t('التشفير المحلي فعّال','At-rest encryption enabled')+'</span>'}</section><section class="mx-sync-panel"><h3>${t('المزامنة المشفّرة بين الآيفون والكمبيوتر','Encrypted iPhone & computer sync')}</h3><p>${t('الملفات والسجل يتشفّرون على جهازك بكلمة سر ما تنرسل للسيرفر. أنشئ رمز مشاركة عشوائي وانسخه للجهاز الثاني، واستعمل نفس كلمة السر هناك. المزامنة تبدأ بإجراء منك، ولا تشتغل تلقائياً بالخلفية.','Profiles and journal are encrypted on your device with a passphrase never sent to the server. Create a random sync code, copy it to your other device and use the same passphrase there. Sync is manual, not automatic background sync.')}</p><label class="secure-password">${t('رمز الاتصال بين الأجهزة، احفظه بمكان خاص','Private cross-device connection code')}<textarea id="sync-code" rows="3" autocomplete="off" spellcheck="false" placeholder="${t('أنشئ رمز أو الصق رمز جهازك الثاني','Create or paste your other device’s code')}">${esc(syncCode)}</textarea></label><div class="button-row"><button class="secondary" id="sync-new">${t('أنشئ رمز جديد','Create new sync code')}</button><button class="secondary" id="sync-copy">${t('انسخ الرمز','Copy code')}</button><button class="secondary" id="sync-test">${t('افحص اتصال السيرفر','Check server connection')}</button></div><label class="secure-password">${t('كلمة سر تشفير النسخة المشتركة · 12 حرف على الأقل','Shared encryption passphrase · at least 12 characters')}<input type="password" id="sync-passphrase" minlength="12" maxlength="256" autocomplete="new-password"></label><div class="button-row"><button class="primary" id="sync-upload">${t('ارفع النسخة المشفّرة','Upload encrypted version')}</button><button class="secondary" id="sync-download">${t('نزّل وادمج النسخة المشفّرة','Download and merge encrypted version')}</button></div><small>${t('مهم: احتفظ بالرمز وكلمة السر منفصلين. فقدانهم يعني عدم القدرة على استرجاع النسخة. قبل رفع تعديل جديد من جهاز ثاني، نزّل آخر نسخة أولاً حتى ما تنمسح تغييراتك.','Important: keep the connection code and passphrase separate. They cannot be recovered. Download and merge the latest version before uploading from another device to prevent overwrites.')}</small></section><button class="text-button danger" id="delete-profile">${t('حذف الملف الحالي','Delete current profile')}</button></section><section class="panel"><h2>${t('نصّب MX Astro','Install MX Astro')}</h2><p>${t('على الآيفون: Safari ← مشاركة ← إضافة إلى الشاشة الرئيسية. بعد أول تحميل كامل، الحسابات تشتغل بدون إنترنت.','On iPhone: Safari → Share → Add to Home Screen. After the first complete load, calculations work offline.')}</p><button id="install" class="secondary">${t('التثبيت على الجهاز','Install on device')}</button></section><section class="panel"><div class="section-title"><h2>${t("MX Eye · تنبيهات المتصفح","MX Eye · Browser alerts")}</h2>${tag(eyeSettings.enabled?t("مفعّل","Enabled"):t("متوقف","Off"))}</div><p>${t("تنبيهات أثناء فتح الموقع فقط: دخول القمر، بداية خلو المسار، مراجعة كل ساعة أو كل يوم. على الآيفون تنبيهات الخلفية تحتاج تثبيت PWA وخدمة Web Push مستقلة. للتنبيه والنظام مغلق، استخدم تصدير الموعد إلى التقويم.","Alerts work while this page is open: Moon ingress/VOC and optional hourly/daily check-ins. Background iPhone alerts require an installed PWA and separate Web Push infrastructure. For reminders with the site closed, export events to your device calendar.")}</p><button class="secondary" id="eye-toggle">${eyeSettings.enabled?t("إيقاف MX Eye","Disable MX Eye"):t("تشغيل MX Eye","Enable MX Eye")}</button><div class="eye-options"><label><input type="checkbox" data-eye="moon" ${eyeSettings.moon?"checked":""}>${t("تنبيه القمر قبل 15 دقيقة","Moon alerts 15 minutes early")}</label><label><input type="checkbox" data-eye="hourly" ${eyeSettings.hourly?"checked":""}>${t("تذكير كل ساعة أثناء فتح الصفحة","Hourly check-in while page is open")}</label><label><input type="checkbox" data-eye="daily" ${eyeSettings.daily?"checked":""}>${t("مراجعة يومية الساعة 8 صباحاً حسب منطقتك الزمنية","Daily 8 AM check-in in your selected time zone")}</label></div><div class="push-settings-panel"><h3>${t('MX Eye · إشعارات الخلفية','MX Eye · Background Web Push')}</h3><p>${t('على الآيفون: ثبّت MX Astro على الشاشة الرئيسية وافتحه من الأيقونة. يحتاج اتصال بالإنترنت، إذن الإشعارات، اشتراك جهازك، وقاعدة D1 ومجدول Cloudflare مفعّلين. يُرسل فقط منطقتك الزمنية وأوقات أحداث القمر، مو اسمك أو تاريخ ميلادك.','On iPhone, install MX Astro on the Home Screen and launch the icon. Requires internet, notification permission, device subscription, and an active D1-backed Cloudflare scheduler. Only your timezone and upcoming Moon event times are stored, never your name or birth date.')}</p><div class="button-row"><button class="secondary" id="push-status">${t('تحقق من خدمة الخلفية','Check push service')}</button><button class="primary" id="push-subscribe">${t('تفعيل / تحديث تنبيهات الخلفية','Enable / update background push')}</button><button class="secondary" id="push-test">${t('إشعار تجريبي','Send test push')}</button><button class="text-button danger" id="push-unsubscribe">${t('إلغاء اشتراك هذا الجهاز','Unsubscribe this device')}</button></div><small>${t('الجدولة الخلفية كل 15 دقيقة تقريباً. إشعارات القمر القادمة تتجدد من الصفحة، لذلك افتحها دورياً لتجديد جدول الأسابيع القادمة.','Background delivery checks every 15 minutes. Upcoming Moon events are refreshed when you open the app and resubscribe; renew them periodically.')}</small></div></section></div></div>`}
+function bindTravelLocation(){
+ const node=root.querySelector<HTMLDetailsElement>('#mx-travel-picker');if(!node)return;
+ const picker:HTMLDetailsElement=node;
+ const search=picker.querySelector<HTMLFormElement>('#mx-travel-search')!,input=picker.querySelector<HTMLInputElement>('#mx-travel-query')!;
+ const results=picker.querySelector<HTMLElement>('#mx-travel-results')!,status=picker.querySelector<HTMLElement>('#mx-travel-status')!;
+ const coordinateForm=picker.querySelector<HTMLFormElement>('#mx-travel-coordinates')!;
+ let requestId=0,debounce=0,locationRequest=0;
+ const choose=(place:TravelPlace)=>setTravelLocation({kind:'place',place});
+ const activeRequest=(id:number)=>picker.isConnected&&picker.open&&id===requestId;
+ async function find(detailed:boolean){
+  const q=input.value.trim(),id=++requestId;
+  results.replaceChildren();
+  if(q.length<2)return;
+  results.textContent=t('دا أبحث…','Searching…');
+  try{
+   const response=await fetch('/api/places?q='+encodeURIComponent(q)+(detailed?'&detailed=1':''),{signal:AbortSignal.timeout(25000)});
+   if(!response.ok)throw Error('search');
+   const body=await response.json() as {results?:unknown[]};
+   if(!activeRequest(id))return;
+   const matches=Array.isArray(body.results)?body.results.map(parseTravelPlace).filter((p):p is TravelPlace=>!!p):[];
+   results.replaceChildren();
+   if(!matches.length){results.textContent=t('ما لقيت المكان. جرّب اسم ثاني أو استخدم الإحداثيات.','No match. Try another name or use coordinates.');return}
+   for(const place of matches){
+    const button=document.createElement('button');button.type='button';button.className='mx-location-option';
+    const title=document.createElement('strong');title.textContent=place.name;
+    const subtitle=document.createElement('small');subtitle.textContent=place.zone+' · '+coordinateLabel(place.lat,place.lon);
+    button.append(title,subtitle);button.onclick=()=>choose(place);results.append(button);
+   }
+  }catch{if(activeRequest(id))results.textContent=t('البحث غير متاح حالياً. تكدر تدخل الإحداثيات وتختار التوقيت يدوياً.','Search is unavailable. You can enter coordinates and choose the time zone manually.')}
+ }
+ input.oninput=()=>{clearTimeout(debounce);requestId++;results.replaceChildren();if(input.value.trim().length>=2)debounce=window.setTimeout(()=>void find(false),650)};
+ search.onsubmit=e=>{e.preventDefault();clearTimeout(debounce);void find(true)};
+ picker.querySelector<HTMLButtonElement>('#mx-travel-birth')!.onclick=()=>setTravelLocation({kind:'birth'});
+ async function resolveCoordinates(lat:number,lon:number,name:string,zone:string,reverse=false){
+  const id=++locationRequest;
+  if(!validCoordinates(lat,lon)){status.textContent=t('تأكد من الإحداثيات.','Check the coordinates.');return}
+  if(zone!=='auto'&&validZone(zone)){choose({name:name||coordinateLabel(lat,lon),lat,lon,zone});return}
+  status.textContent=t('دا أحدد المنطقة الزمنية…','Resolving time zone…');
+  try{
+   const reply=await fetch('/api/places?'+new URLSearchParams({lat:String(lat),lon:String(lon),...(reverse?{reverse:'1'}:{})}),{signal:AbortSignal.timeout(17000)});
+   if(!reply.ok)throw Error('timezone');
+   const place=parseTravelPlace(await reply.json());
+   if(!place)throw Error('timezone');
+   if(picker.isConnected&&picker.open&&id===locationRequest)choose({...place,name:name||place.name});
+  }catch{
+   if(!picker.isConnected||!picker.open||id!==locationRequest)return;
+   const details=coordinateForm.closest('details')!;details.open=true;
+   const fields=coordinateForm.elements;
+   (fields.namedItem('observer-lat') as HTMLInputElement).value=String(lat);
+   (fields.namedItem('observer-lon') as HTMLInputElement).value=String(lon);
+   status.textContent=t('ما تمكنت أحدد التوقيت تلقائياً. اختار المنطقة الزمنية من القائمة.','Automatic time zone unavailable. Select the time zone from the list.');
+  }
+ }
+ coordinateForm.onsubmit=e=>{
+  e.preventDefault();const f=new FormData(coordinateForm);
+  const lat=String(f.get('observer-lat')??'').trim(),lon=String(f.get('observer-lon')??'').trim();
+  if(!lat||!lon)return;
+  void resolveCoordinates(Number(lat),Number(lon),String(f.get('name')??'').trim(),String(f.get('zone')??'auto'));
+ };
+ picker.querySelector<HTMLButtonElement>('#mx-travel-device')!.onclick=()=>{
+  if(!navigator.geolocation){status.textContent=t('الموقع غير مدعوم بهذا الجهاز. استخدم البحث.','Location is not supported. Use search.');return}
+  const id=++locationRequest;status.textContent=t('دا أحدد موقع الجهاز…','Finding device location…');
+  navigator.geolocation.getCurrentPosition(p=>{
+   if(picker.isConnected&&picker.open&&id===locationRequest)void resolveCoordinates(p.coords.latitude,p.coords.longitude,'','auto',true);
+  },()=>{if(picker.isConnected&&picker.open&&id===locationRequest)status.textContent=t('الموقع غير متاح. استخدم البحث أو الإحداثيات.','Location unavailable. Use search or coordinates.')},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
+ };
+ picker.addEventListener('toggle',()=>{if(!picker.open){requestId++;locationRequest++;clearTimeout(debounce)}});
+ picker.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dropdownIsOpen()){e.preventDefault();picker.open=false;picker.querySelector('summary')?.focus()}});
+}
 function bind(){root.querySelectorAll<HTMLButtonElement>('[data-go]').forEach(b=>b.onclick=()=>navigate(b.dataset.go!));
  on('mx-compact',()=>{compactLayout=!compactLayout;localStorage.setItem('mx.layout.compact',compactLayout?'yes':'no');document.documentElement.dataset.mxCompact=compactLayout?'yes':'no';root.querySelector('#mx-compact')?.setAttribute('aria-pressed',String(compactLayout))});
- const travelSelector=root.querySelector<HTMLSelectElement>('#mx-travel-zone');
- if(travelSelector)travelSelector.onchange=()=>{travelZoneKey=travelSelector.value;render()};
+ bindTravelLocation();
  root.querySelectorAll<HTMLButtonElement>('[data-radar-hours]').forEach(b=>b.onclick=()=>{radarHours=b.dataset.radarHours==='48'?48:24;render()});
  root.querySelectorAll<HTMLButtonElement>('[data-radar-direction]').forEach(b=>b.onclick=()=>{radarDirection=b.dataset.radarDirection==='past'?'past':'future';render()});
  root.querySelectorAll<HTMLButtonElement>('[data-radar-kind]').forEach(b=>b.onclick=()=>{radarKind=b.dataset.radarKind as typeof radarKind;render()});
@@ -2077,7 +2164,7 @@ function tickLiveClocks(now:number){
  }
 }
 function refreshLiveBody(now:number){
- if(dropdownIsOpen())return false;
+ if(dropdownIsOpen()||root.querySelector('#mx-travel-picker[open]'))return false;
  const focused=document.activeElement as HTMLElement|null;
  const editing=focused&&root.contains(focused)&&(focused.matches('input,textarea,select,[contenteditable="true"]')||focused.isContentEditable);
  // Keep unfinished inputs intact. Viewing the sky enlarged must not
@@ -2122,7 +2209,7 @@ function refreshLiveView(force=false){
  const boundary=screen==='lunar'?updateLiveVocClock(now):(todayBoundary||todayGaugeBoundary);
  if(screen==='lunar'&&!boundary)updateLiveMoonSign(now);
  const cadence=LIVE_CONTENT_INTERVAL_MS[screen]??30000;
- if(dropdownIsOpen())return;
+ if(dropdownIsOpen()||root.querySelector('#mx-travel-picker[open]'))return;
  // Settings fields are user-owned state, not an ephemeral sky calculation.
  if(screen==='settings')return;
  if(!(force||boundary||now-liveLastRender>=cadence))return;
@@ -2182,3 +2269,4 @@ async function runEyeCheck(){
 }
 setInterval(()=>{void runEyeCheck()},60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refreshLiveView(true);void runEyeCheck();if(ready&&backgroundPushOptedIn()&&eyeSettings.enabled)void refreshBackgroundPushIfNeeded(eyeSettings,active.zone,moonPushSchedule()).catch(e=>console.warn('Background push refresh unavailable',e))}});
+
