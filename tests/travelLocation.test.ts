@@ -10,9 +10,12 @@ test('selected observer survives reload without rewriting natal data',()=>{
  assert.deepEqual(resolvedTravelLocation(readTravelLocation('{"kind":"birth"}'),birth),birth);
  assert.equal(new Intl.DateTimeFormat('en',{timeZone:travel.zone,hour:'numeric',hourCycle:'h23'}).format(new Date('2026-12-28T12:00Z')),'21');
 });
-test('invalid saved data safely returns to birth; full place labels distinguish towns',()=>{
- assert.deepEqual(readTravelLocation('not JSON'),{kind:'birth'});
- assert.deepEqual(readTravelLocation(JSON.stringify({kind:'place',place:{...travel,zone:'unknown'}})),{kind:'birth'});
+test('missing or invalid saved data has no default observer; explicit birth choice remains selected',()=>{
+ assert.deepEqual(readTravelLocation(null),{kind:'unset'});
+ assert.equal(resolvedTravelLocation(readTravelLocation(null),birth),null);
+ assert.deepEqual(readTravelLocation('not JSON'),{kind:'unset'});
+ assert.deepEqual(readTravelLocation(JSON.stringify({kind:'place',place:{...travel,zone:'unknown'}})),{kind:'unset'});
+ assert.deepEqual(readTravelLocation('{"kind":"birth"}'),{kind:'birth'});
  assert.equal(parseTravelPlace({...travel,label:'Tokyo, Japan'})?.name,'Tokyo, Japan');
  assert.equal(validCoordinates(0,0),true);assert.equal(validCoordinates(91,0),false);
  assert.equal(coordinateLabel(0,0),'0.00000, 0.00000');

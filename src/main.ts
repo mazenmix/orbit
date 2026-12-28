@@ -119,7 +119,9 @@ let compactLayout=localStorage.getItem('mx.layout.compact')==='yes';
 let radarHours:24|48=24,radarDirection:'future'|'past'='future',radarKind:'all'|'aspect'|'ingress'|'station'='all';
 let travelLocation=readTravelLocation(localStorage.getItem(TRAVEL_LOCATION_KEY));
 const travelObserver=()=>resolvedTravelLocation(travelLocation,{name:active.city,zone:active.zone,lat:active.lat,lon:active.lon});
-const observedZone=()=>screen==='travelmode'?travelObserver().zone:active.zone;
+const deviceZone=()=>{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;return validZone(z)?z:'Etc/UTC'};
+const observedZone=()=>screen==='travelmode'?(travelObserver()?.zone??deviceZone()):active.zone;
+const travelObserverLabel=()=>{const z=travelObserver();return z?placeCityLabel(z.name):''};
 function setTravelLocation(next:TravelLocation){
  travelLocation=next;
  try{localStorage.setItem(TRAVEL_LOCATION_KEY,JSON.stringify(next))}catch{toast(t('تعذّر حفظ الموقع بهذا المتصفح.','This browser could not save the location.'))}
@@ -272,7 +274,7 @@ function render(){
  document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.documentElement.lang=lang==='ar'?'ar-IQ':'en';
  document.documentElement.dataset.uiMode=uiMode;
  document.documentElement.dataset.mxCompact=compactLayout?'yes':'no';
- root.innerHTML=`<div class="shell ${uiMode==='simple'?'mx-simple':'mx-professional'}"><aside class="sidebar"><a class="brand" href="#today"><span class="brand-wordmark"><i>MX</i> Astro</span></a>${nav(primaryRoutes)}</aside><div class="workspace"><header class="topbar"><a class="mobile-brand" href="#today"><b class="brand-wordmark"><i>MX</i> Astro</b></a><div class="top-actions"><button id="mx-compact" class="mx-compact-toggle" aria-pressed="${compactLayout}" aria-label="${t('عرض مضغوط','Compact layout')}" title="${t('عرض مضغوط','Compact layout')}">▤</button><button class="language" id="language">${lang==='ar'?'EN':'عربي'}</button><button id="tools" class="icon-button mobile-tools" aria-label="${t('أدوات أكثر','More tools')}">⋯</button><button class="avatar" style="--mx-avatar-hue:${personHue(active.id)}" data-go="settings" aria-label="${t('الملف الشخصي','Profile')}">${esc(active.name.slice(0,1))}</button></div></header><main id="main"><div class="page-heading"><div>${hidePageHeadingTitle?'':`<div class="eyebrow">MX ASTRO · ${labels[primarySection(screen)]?.()??labels.today()}</div>${screen==='chart'||screen==='evidence'?'':`<h1>${labels[screen]?.()??labels.today()}</h1>`}`}<p><span id="live-page-clock">${dateText(selected)}</span> <span class="location">⌖ ${esc(placeCityLabel(screen==='chart'?chartOwnerProfile().city:screen==='travelmode'?travelObserver().name:active.city))}</span></p></div><div class="heading-actions"><label class="sr-only" for="active-profile">${t('الملف النشط','Active profile')}</label><select id="active-profile">${topProfileOptions()}</select><button class="icon-button" id="refresh" aria-label="${t('تحديث','Refresh')}">↻</button></div></div>${demoNotice()}${error?`<div class="alert">${esc(error)}</div>`:''}<div id="live-view-body">${!ready?`<section class="loading panel"><div class="orbital-loader">◎</div><h2>${t('لحظة ونفتح خارطتك…','Opening your observatory…')}</h2><p>${t('دا نحسب مواقع الكواكب للوقت اللي اخترته.','Loading the local engine and ephemeris data.')}</p></section>`:content()}</div></main>${nav(primaryRoutes,true)}</div></div><dialog id="detail"><div id="dialog-content"></div></dialog><div class="toast" role="status" aria-live="polite" id="toast"></div>`;
+ root.innerHTML=`<div class="shell ${uiMode==='simple'?'mx-simple':'mx-professional'}"><aside class="sidebar"><a class="brand" href="#today"><span class="brand-wordmark"><i>MX</i> Astro</span></a>${nav(primaryRoutes)}</aside><div class="workspace"><header class="topbar"><a class="mobile-brand" href="#today"><b class="brand-wordmark"><i>MX</i> Astro</b></a><div class="top-actions"><button id="mx-compact" class="mx-compact-toggle" aria-pressed="${compactLayout}" aria-label="${t('عرض مضغوط','Compact layout')}" title="${t('عرض مضغوط','Compact layout')}">▤</button><button class="language" id="language">${lang==='ar'?'EN':'عربي'}</button><button id="tools" class="icon-button mobile-tools" aria-label="${t('أدوات أكثر','More tools')}">⋯</button><button class="avatar" style="--mx-avatar-hue:${personHue(active.id)}" data-go="settings" aria-label="${t('الملف الشخصي','Profile')}">${esc(active.name.slice(0,1))}</button></div></header><main id="main"><div class="page-heading"><div>${hidePageHeadingTitle?'':`<div class="eyebrow">MX ASTRO · ${labels[primarySection(screen)]?.()??labels.today()}</div>${screen==='chart'||screen==='evidence'?'':`<h1>${labels[screen]?.()??labels.today()}</h1>`}`}<p><span id="live-page-clock">${dateText(selected)}</span> <span class="location">${screen==='travelmode'&&!travelObserverLabel()?'':'⌖ '+esc(placeCityLabel(screen==='chart'?chartOwnerProfile().city:screen==='travelmode'?travelObserverLabel():active.city))}</span></p></div><div class="heading-actions"><label class="sr-only" for="active-profile">${t('الملف النشط','Active profile')}</label><select id="active-profile">${topProfileOptions()}</select><button class="icon-button" id="refresh" aria-label="${t('تحديث','Refresh')}">↻</button></div></div>${demoNotice()}${error?`<div class="alert">${esc(error)}</div>`:''}<div id="live-view-body">${!ready?`<section class="loading panel"><div class="orbital-loader">◎</div><h2>${t('لحظة ونفتح خارطتك…','Opening your observatory…')}</h2><p>${t('دا نحسب مواقع الكواكب للوقت اللي اخترته.','Loading the local engine and ephemeris data.')}</p></section>`:content()}</div></main>${nav(primaryRoutes,true)}</div></div><dialog id="detail"><div id="dialog-content"></div></dialog><div class="toast" role="status" aria-live="polite" id="toast"></div>`;
  bind();
  if(screen==='eclipses')tickEclipseCountdowns(Date.now());
  // Today uses the cached whole-sky event scan; no natal-only background scan.
@@ -964,7 +966,7 @@ function sharedModeTimeNavigation(){
  return '<section class="panel mx-go-time-nav" aria-label="'+t('اختيار وقت المؤشرات','Indicator time selection')+'">'+
   '<div class="mx-go-time-heading"><div><span class="mx-go-time-status '+(liveTimePinned?'is-selected':'is-live')+'">'+(liveTimePinned?t('وقت مختار','Selected time'):t('مباشر الآن','Live now'))+'</span>'+
   '<strong>'+dateText(selected,{weekday:'short',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+'</strong>'+
-  '<small>'+esc(screen==='travelmode'?placeCityLabel(travelObserver().name):timezoneCityLabel(observedZone()))+'</small></div>'+
+  '<small>'+esc(screen==='travelmode'?(travelObserverLabel()||t('توقيت الجهاز','Device time')):timezoneCityLabel(observedZone()))+'</small></div>'+
   '<button type="button" class="secondary mx-go-now" data-now>'+t('هسّه ↻','Now ↻')+'</button></div>'+
   '<div class="mx-go-time-jumps">'+
   '<button type="button" data-go-time-shift="-day">'+t('− يوم','− Day')+'</button>'+
@@ -1098,24 +1100,22 @@ function travelSymbol(id:string){
 /** Travel Mode is a concise Philippines-focused selection of the same live
  * twelve calculated indicators, not a new probability model. */
 function travelLocationPanel(){
- const z=travelObserver(),city=travelLocation.kind==='birth'?t('مدينة الميلاد','Birth city')+' · '+placeCityLabel(z.name):z.name;
+ const z=travelObserver(),city=z?(travelLocation.kind==='birth'?t('مدينة الميلاد','Birth city')+' · '+placeCityLabel(z.name):z.name):t('اختار موقع','Choose a location');
  const format=(angle:number|null)=>angle===null||!Number.isFinite(angle)?'—':signName(angle)+' '+degreesInSign(angle,2)+'°';
  let angles='ASC — · MC —';
- try{const c=chart(selected,{...active,lat:z.lat,lon:z.lon,known:true},false,true);angles='ASC '+format(c.asc)+' · MC '+format(c.mc)}catch{}
- const zones=zoneChoices(z.zone).map(zone=>'<option value="'+esc(zone)+'">'+esc(zone.replaceAll('_',' '))+'</option>').join('');
+ if(z)try{const c=chart(selected,{...active,lat:z.lat,lon:z.lon,known:true},false,true);angles='ASC '+format(c.asc)+' · MC '+format(c.mc)}catch{}
  return '<section class="panel mx-travel-location"><div class="section-title"><h2>'+t('توقيت وموقع الرصد','Travel time & observer location')+'</h2></div>'+
-  '<details id="mx-travel-picker" class="mx-travel-picker"><summary aria-label="'+t('اختيار موقع الرصد','Choose observer location')+'"><span>⌖</span><strong>'+esc(city)+'</strong><span class="mx-location-chevron" aria-hidden="true">⌄</span></summary>'+
+  '<details id="mx-travel-picker" class="mx-travel-picker"><summary aria-label="'+t('اختيار موقع الرصد','Choose observer location')+'"><span class="mx-location-summary-text">'+esc(city)+'</span><span class="mx-location-chevron" aria-hidden="true"></span></summary>'+
   '<div class="mx-location-popup"><form id="mx-travel-search" class="mx-location-search"><input type="search" id="mx-travel-query" aria-label="'+t('ابحث عن أي مكان بالعالم','Search any location worldwide')+'" placeholder="'+t('ابحث عن مدينة، منطقة، شارع…','Search a city, area, street…')+'" autocomplete="off" maxlength="80"><button type="submit" class="secondary">'+t('بحث','Search')+'</button></form>'+
   '<div id="mx-travel-results" class="mx-location-results" aria-live="polite"></div>'+
-  '<button type="button" id="mx-travel-birth" class="mx-location-action">'+t('مدينة الميلاد','Birth city')+' · '+esc(placeCityLabel(active.city))+(travelLocation.kind==='birth'?' <span>✓</span>':'')+'</button>'+
+  '<button type="button" id="mx-travel-birth" class="mx-location-action">'+t('مدينة الميلاد','Birth city')+(travelLocation.kind==='birth'?' <span>✓</span>':'')+'</button>'+
   '<button type="button" id="mx-travel-device" class="mx-location-action">'+t('استخدم موقعي الحالي','Use my current location')+' <span>⌖</span></button>'+
   '<details class="mx-coordinate-panel"><summary>'+t('موقع غير موجود؟ أدخل الإحداثيات','Unlisted location? Enter coordinates')+'</summary><form id="mx-travel-coordinates">'+
   '<input name="name" maxlength="120" placeholder="'+t('اسم الموقع (اختياري)','Location name (optional)')+'" aria-label="'+t('اسم الموقع','Location name')+'">'+
-  '<div class="mx-coordinate-grid"><label>'+t('خط العرض','Latitude')+'<input name="observer-lat" type="number" required step="any" min="-90" max="90" dir="ltr" placeholder="33.3152"></label><label>'+t('خط الطول','Longitude')+'<input name="observer-lon" type="number" required step="any" min="-180" max="180" dir="ltr" placeholder="44.3661"></label></div>'+
-  '<label>'+t('المنطقة الزمنية','Time zone')+'<select name="zone"><option value="auto">'+t('تلقائي من الإحداثيات','Automatic from coordinates')+'</option>'+zones+'</select></label><button type="submit" class="primary">'+t('اختيار الموقع','Select location')+'</button></form></details>'+
+  '<div class="mx-coordinate-grid"><label>'+t('خط العرض','Latitude')+'<input name="observer-lat" type="number" required step="any" min="-90" max="90" dir="ltr" placeholder="−90 … 90"></label><label>'+t('خط الطول','Longitude')+'<input name="observer-lon" type="number" required step="any" min="-180" max="180" dir="ltr" placeholder="−180 … 180"></label></div>'+
+  '<label>'+t('المنطقة الزمنية','Time zone')+'<select name="zone"><option value="auto">'+t('تلقائي من الإحداثيات','Automatic from coordinates')+'</option></select></label><button type="submit" class="primary">'+t('اختيار الموقع','Select location')+'</button></form></details>'+
   '<div id="mx-travel-status" role="status" class="subtle"></div></div></details>'+
-  '<article class="mx-travel-city mx-travel-selected"><strong>'+esc(z.name)+'</strong><time datetime="'+selected.toISOString()+'">'+esc(dateText(selected,{timeStyle:'short',dateStyle:'medium',timeZone:z.zone}))+'</time><small>'+esc(z.zone)+' · <bdi>'+coordinateLabel(z.lat,z.lon)+'</bdi></small><small>'+esc(angles)+'</small></article>'+
-  '<p class="subtle">'+t('الموقع المختار ينحفظ بهذا المتصفح ويبقى ثابت إلى أن تغيّره. ما يغيّر معلومات ميلادك أو مؤشراتك الشخصية.','Your selected location is saved in this browser until you change it. It does not change your birth data or personal indices.')+'</p></section>';
+  (z?'<article class="mx-travel-city mx-travel-selected"><strong>'+esc(z.name)+'</strong><time datetime="'+selected.toISOString()+'">'+esc(dateText(selected,{timeStyle:'short',dateStyle:'medium',timeZone:z.zone}))+'</time><small>'+esc(z.zone)+' · <bdi>'+coordinateLabel(z.lat,z.lon)+'</bdi></small><small>'+esc(angles)+'</small></article>':'')+'</section>';
 }
 function travelModePage(){
  const calculated=derivedMetrics(liveGaugeSky().scores),groups=travelMetricsByGroup(calculated);
@@ -1671,6 +1671,13 @@ function bindTravelLocation(){
  const search=picker.querySelector<HTMLFormElement>('#mx-travel-search')!,input=picker.querySelector<HTMLInputElement>('#mx-travel-query')!;
  const results=picker.querySelector<HTMLElement>('#mx-travel-results')!,status=picker.querySelector<HTMLElement>('#mx-travel-status')!;
  const coordinateForm=picker.querySelector<HTMLFormElement>('#mx-travel-coordinates')!;
+ const coordinateDetails=coordinateForm.closest('details')!;
+ const zoneField=coordinateForm.querySelector<HTMLSelectElement>('select[name="zone"]')!;
+ function populateZones(){
+  if(zoneField.options.length>1)return;
+  for(const zone of zoneChoices(observedZone()))zoneField.add(new Option(zone.replaceAll('_',' '),zone));
+ }
+ coordinateDetails.addEventListener('toggle',()=>{if(coordinateDetails.open)populateZones()});
  let requestId=0,debounce=0,locationRequest=0;
  const choose=(place:TravelPlace)=>setTravelLocation({kind:'place',place});
  const activeRequest=(id:number)=>picker.isConnected&&picker.open&&id===requestId;
@@ -1711,7 +1718,7 @@ function bindTravelLocation(){
    if(picker.isConnected&&picker.open&&id===locationRequest)choose({...place,name:name||place.name});
   }catch{
    if(!picker.isConnected||!picker.open||id!==locationRequest)return;
-   const details=coordinateForm.closest('details')!;details.open=true;
+   coordinateDetails.open=true;populateZones();
    const fields=coordinateForm.elements;
    (fields.namedItem('observer-lat') as HTMLInputElement).value=String(lat);
    (fields.namedItem('observer-lon') as HTMLInputElement).value=String(lon);
@@ -1734,6 +1741,10 @@ function bindTravelLocation(){
  picker.addEventListener('toggle',()=>{if(!picker.open){requestId++;locationRequest++;clearTimeout(debounce)}});
  picker.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dropdownIsOpen()){e.preventDefault();picker.open=false;picker.querySelector('summary')?.focus()}});
 }
+document.addEventListener('pointerdown',e=>{
+ const picker=root.querySelector<HTMLDetailsElement>('#mx-travel-picker[open]');
+ if(picker&&e.target instanceof Node&&!picker.contains(e.target)&&!dropdownIsOpen())picker.open=false;
+});
 function bind(){root.querySelectorAll<HTMLButtonElement>('[data-go]').forEach(b=>b.onclick=()=>navigate(b.dataset.go!));
  on('mx-compact',()=>{compactLayout=!compactLayout;localStorage.setItem('mx.layout.compact',compactLayout?'yes':'no');document.documentElement.dataset.mxCompact=compactLayout?'yes':'no';root.querySelector('#mx-compact')?.setAttribute('aria-pressed',String(compactLayout))});
  bindTravelLocation();

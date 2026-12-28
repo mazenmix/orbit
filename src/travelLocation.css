@@ -1,29 +1,36 @@
-.mx-travel-picker{position:relative;margin:14px 0;border:1px solid #55496f;border-radius:12px;background:#191c2d;overflow:visible}
-.mx-travel-picker>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:46px;padding:12px 15px;color:#f1eaff;cursor:pointer}
-.mx-travel-picker>summary::-webkit-details-marker{display:none}
-.mx-travel-picker>summary strong{flex:1;min-width:0;overflow-wrap:anywhere}
-.mx-travel-picker>summary>span{color:#b6a1e6}
-.mx-location-chevron{font-size:19px;line-height:1;transition:transform .15s ease}
-.mx-travel-picker[open]>.mx-location-popup{animation:mx-dd-in .13s ease-out}
-.mx-travel-picker[open]>summary .mx-location-chevron{transform:rotate(180deg)}
-.mx-travel-picker[open]{border-color:#a58ade;box-shadow:0 0 0 2px #a38ada20}
-.mx-location-popup{display:grid;gap:8px;padding:9px;border-top:1px solid #55496f;background:#171a2c;border-radius:0 0 12px 12px}
-.mx-location-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
-.mx-location-search input,.mx-coordinate-panel input{min-width:0;width:100%}
-.mx-location-results:empty,.mx-location-popup #mx-travel-status:empty{display:none}
-.mx-location-results{display:grid;gap:3px;max-height:270px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;color:#b7abc9;font-size:13px}
-.mx-location-option,.mx-location-action{display:flex!important;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;text-align:start;border:1px solid transparent!important;background:transparent!important;border-radius:9px!important;padding:9px 12px!important;color:#eee9fb!important}
-.mx-location-option{align-items:start;flex-direction:column;gap:2px}
-.mx-location-option small{color:#aaa1bd;font-size:11px;direction:ltr;max-width:100%;overflow-wrap:anywhere}
-.mx-location-action span{color:#c5a8ff;margin-inline-start:auto}
-.mx-location-option:hover,.mx-location-action:hover,.mx-location-option:focus-visible,.mx-location-action:focus-visible{background:#30264a!important;border-color:#a78ade!important}
-.mx-coordinate-panel{margin:0;padding:8px 10px;border:1px solid #473f5d;border-radius:10px}
-.mx-coordinate-panel>summary{cursor:pointer;color:#cdbaf5;padding:3px 0}
+/* Travel Mode: single anchored location picker, independent of generic form button styles. */
+#app .mx-travel-location{overflow:visible}
+#mx-travel-picker{position:relative;margin:12px 0 0!important;padding:0!important;border:1px solid #55496f!important;border-radius:12px!important;background:#191c2d;overflow:visible}
+#mx-travel-picker>summary{box-sizing:border-box;list-style:none!important;display:flex!important;justify-content:center!important;align-items:center!important;flex-direction:row!important;gap:12px!important;min-height:49px!important;height:auto!important;margin:0!important;padding:12px 20px!important;color:#f1eaff;cursor:pointer;text-align:center;line-height:1.5!important;border-radius:11px;outline:none!important}
+#mx-travel-picker>summary::-webkit-details-marker{display:none}
+#mx-travel-picker>summary::before,#mx-travel-picker>summary::after{content:none!important;display:none!important}
+#mx-travel-picker .mx-location-summary-text{flex:0 1 auto;min-width:0;max-width:calc(100% - 24px);overflow-wrap:anywhere;font-size:14px;font-weight:650;line-height:1.5;color:#f1eaff}
+#mx-travel-picker .mx-location-chevron{display:block;width:8px;height:8px;flex:0 0 8px;transform:translateY(-2px) rotate(45deg);border-right:1.7px solid #c5b4ee;border-bottom:1.7px solid #c5b4ee;transition:transform .15s ease}
+#mx-travel-picker[open]>summary .mx-location-chevron{transform:translateY(2px) rotate(225deg)}
+#mx-travel-picker>summary:hover{background:#23253a}
+#mx-travel-picker>summary:focus-visible{box-shadow:inset 0 0 0 2px #b69af4!important}
+#mx-travel-picker[open]{border-color:#a58ade!important;box-shadow:0 0 0 2px #a38ada20}
+#mx-travel-picker>.mx-location-popup{display:none}
+#mx-travel-picker[open]>.mx-location-popup{position:absolute;inset-inline:0;top:calc(100% + 8px);z-index:60;display:flex;flex-direction:column;gap:7px;padding:7px!important;max-height:min(62vh,560px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border:1px solid #574a76;background:#171a2c;border-radius:14px;box-shadow:0 18px 48px #0009;animation:mx-dd-in .13s ease-out}
+#mx-travel-picker .mx-location-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin:0;flex:none}
+#mx-travel-picker .mx-location-search input,#mx-travel-picker .mx-coordinate-panel input{min-width:0;width:100%}
+#mx-travel-picker .mx-location-results:empty,#mx-travel-picker #mx-travel-status:empty{display:none}
+#mx-travel-picker .mx-location-results{display:flex;flex-direction:column;flex:0 0 auto;gap:4px;max-height:min(280px,36vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#55496f transparent;color:#b7abc9;font-size:13px;padding:2px}
+#mx-travel-picker .mx-location-option,#mx-travel-picker .mx-location-action{box-sizing:border-box;display:flex!important;align-items:center;justify-content:space-between;gap:8px;width:100%;flex:0 0 auto!important;min-height:44px!important;height:auto!important;max-height:none!important;text-align:start;border:1px solid transparent!important;background:transparent!important;border-radius:9px!important;padding:9px 12px!important;color:#eee9fb!important;line-height:1.5!important;white-space:normal!important;transform:none!important;box-shadow:none!important;overflow:visible!important}
+#mx-travel-picker .mx-location-option{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:center!important;gap:3px!important;min-height:61px!important;padding:9px 12px!important}
+#mx-travel-picker .mx-location-option strong{display:block;line-height:1.45!important;overflow-wrap:anywhere;font-size:13px;font-weight:650;margin:0!important}
+#mx-travel-picker .mx-location-option small{display:block;color:#aaa1bd;font-size:11px;line-height:1.4!important;direction:ltr;text-align:start;max-width:100%;overflow-wrap:anywhere;margin:0!important}
+html[dir=rtl] #mx-travel-picker .mx-location-option small{text-align:right}
+#mx-travel-picker .mx-location-action span{color:#c5a8ff;margin-inline-start:auto}
+#mx-travel-picker .mx-location-option:hover,#mx-travel-picker .mx-location-action:hover,#mx-travel-picker .mx-location-option:focus-visible,#mx-travel-picker .mx-location-action:focus-visible{background:#30264a!important;border-color:#a78ade!important;outline:none!important}
+#mx-travel-picker .mx-coordinate-panel{margin:0;padding:8px 10px;border:1px solid #473f5d;border-radius:10px;flex:none}
+#mx-travel-picker .mx-coordinate-panel>summary{cursor:pointer;color:#cdbaf5;padding:3px 0}
 #mx-travel-coordinates{display:grid;gap:10px;margin-top:10px}
-.mx-coordinate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.mx-coordinate-panel select{width:100%;max-width:none!important}
-.mx-travel-selected{display:grid;gap:7px;margin:12px 0}
+#mx-travel-picker .mx-coordinate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#mx-travel-picker .mx-coordinate-panel select{width:100%;max-width:none!important}
+.mx-travel-selected{display:grid;gap:7px;margin:12px 0 0}
 .mx-travel-selected strong{overflow-wrap:anywhere}
 .mx-travel-selected time{font-size:1.1rem}
 .mx-travel-selected small{overflow-wrap:anywhere}
-@media(max-width:480px){.mx-location-search{gap:6px}.mx-coordinate-grid{gap:6px}.mx-location-search input,.mx-coordinate-panel input{font-size:16px!important}}
+@media(max-width:480px){#mx-travel-picker .mx-location-search{gap:6px}#mx-travel-picker .mx-coordinate-grid{gap:6px}#mx-travel-picker .mx-location-search input,#mx-travel-picker .mx-coordinate-panel input{font-size:16px!important}}
+@media(prefers-reduced-motion:reduce){#mx-travel-picker[open]>.mx-location-popup,#mx-travel-picker .mx-location-chevron{animation:none;transition:none}}
